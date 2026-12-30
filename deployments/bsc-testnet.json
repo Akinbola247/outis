@@ -1,0 +1,23 @@
+{
+  "network": "bsc-testnet",
+  "chainId": 97,
+  "rpcUrl": "https://bsc-testnet-rpc.publicnode.com",
+  "explorer": "https://testnet.bscscan.com",
+  "vault": "0xf529ecc6aad5093c190b3520d0b1947601126fe2",
+  "funder": "0x94d8d16e2b8622707faf5cac5a7e452231f35f5f",
+  "token": "0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4",
+  "testToken": true,
+  "verifiers": {
+    "Issue": "0x9900ade9ebe196c339c5a50bef05ce77a733dd86",
+    "Spend": "0x9eca738c099caa7d932ad951685eb876caf338de",
+    "Split": "0x738f17f8238501852d9020b3d1d0524e061bc2df",
+    "Exit": "0xd615d5e205f34712f84fe876c5bb97dd134abec2"
+  },
+  "fromBlock": "151453401",
+  "window": 600,
+  "life": 2592000,
+  "signer": {
+    "x": "5975536177474998043053821121540712078144606290661496003563303594144068199744",
+    "y": "4326860049100910926346546771713697747697754879502850264922989469590964262226"
+  }
+}
