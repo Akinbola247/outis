@@ -246,3 +246,32 @@ test('an encrypted backup comes back when the same account signs in elsewhere', 
   await save('v1.late', 'zoe'); const m = credit(U / 4n);
   expect(await client.freeCredit(m, await signIn(m, 'zoe'))).toEqual({ note: null, backup: 'v1.late' });
 }, 60_000);
+
+test('a card payment becomes credit once, and only after Stripe says it is paid', async () => {
+  const n = credit(10n * U), o = await client.orderCard(n), s = sessions.get('cs_1');
+  expect([o.state, o.signature, o.url]).toEqual(['open', null, 'https://checkout.stripe.test/cs_1']);
+  expect([s.form['line_items[0][price_data][unit_amount]'], s.form['line_items[0][price_data][currency]'], s.form.mode]).toEqual(['1000', 'usd', 'payment']);
+  expect((await client.orderCard(n)).id).toBe(o.id); // asking twice is one order
+  expect(sessions.size).toBe(1);
+  s.status = 'complete'; // finished, but the money is still on its way
+  expect((await client.cardOrder(o.id, n)).note).toBeNull();
+  s.payment_status = 'paid';
+  const paid = await client.cardOrder(o.id, n), p = purse(paid.note!);
+  await ask(p, 'paid by card');
+  expect((await client.sync((await client.cardOrder(o.id, n)).note!)).note.bal).toBe(p.n.bal); // fetching it again gives no new money
+  await expect(client.orderCard(credit(11n * U))).rejects.toThrow('listed amounts');
+  const late = await client.orderCard(credit(25n * U));
+  sessions.get('cs_2').status = 'expired';
+  expect((await client.cardOrder(late.id, credit(25n * U))).state).toBe('expired');
+}, 60_000);
+
+// ── Shielded ZEC. Only the Zcash wallet is a stand-in; the deposits are real. ──
+async function orderZec(amount = 10n * U, salt = 1n) {
+  const seed = newSeed(), oh = ownerHash(seed, salt), gasTo = `0x${newSeed().slice(0, 40)}` as Address;
+  const did = await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'depositId', args: [chain.wallet(0).account.address, oh, salt] });
+  const first: Note = { seed, did, index: 0, bal: amount }, { proof, note } = await proveIssue(prover, first);
+  const q = { amount: String(amount), ownerHash: String(oh), salt: String(salt), note: wirePoint(note), proof, gasTo };
+  return { q, first, gasTo, owner: ownerSecret(seed, salt), order: await client.orderZec(q) };
+}
+const deposited = (id: string) => until(async () => (await client.zecOrder(id)).state === 'deposited');
+const settleDown = () => new Promise((r) => setTimeout(r, 900)); // several polls
