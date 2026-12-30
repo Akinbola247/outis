@@ -48,3 +48,26 @@ There is no account behind the Google button. Google confirms that you are one p
 | Anyone reading BNB Chain | No | No | Deposits and withdrawals, not questions |
 
 What this does not protect against is in [docs/LIMITS.md](docs/LIMITS.md). Please read it before trusting Outis with anything that matters. The contracts are unaudited.
+
+## Proof on testnet
+
+Each of these was made by the test scripts below. Every step is in [deployments/](deployments).
+
+| Step | Transaction |
+|---|---|
+| BNB into Privacy Pools | [0xfe691a30…](https://testnet.bscscan.com/tx/0xfe691a30943866f3810bbdb5dbf07a4443e7c4653c9f71fe79037a855f22d3a3) |
+| Out again to a fresh address, through the relayer | [0x15ce08de…](https://testnet.bscscan.com/tx/0x15ce08def4721428e74684f08c8d9936794fa9938d90a9313b21e4a99d94414e) |
+| $10 into the vault | [0xc7b682b4…](https://testnet.bscscan.com/tx/0xc7b682b4c595fc8c5b1c32edd2912d173fb08c711872e576467942ec987644b0) |
+| Someone tries to withdraw money they already spent | [0xf082f58e…](https://testnet.bscscan.com/tx/0xf082f58e1c48640cb966feac7758ea518b15a551c7b9ae469ddc629c4c30aeed) |
+| The gateway proves it and cancels the withdrawal | [0xf9042035…](https://testnet.bscscan.com/tx/0xf90420354c5535d61e70f8c46a0a9df3548d9a801279d899ddf860fa7151f110) |
+| The honest remainder is paid out | [0x93f03ea2…](https://testnet.bscscan.com/tx/0x93f03ea2ba21d0cc18bf8f609f4f5a3b5bff182a2c4c42b524d047c1164f6de6) |
+| $10 paid in shielded testnet ZEC (`6bab939b…3028bb7` on Zcash), deposited on BNB Chain | [0xd5cb96a2…](https://testnet.bscscan.com/tx/0xd5cb96a29b62bfed2c516c1c2a120b0a8c633bee850940fb09e607b9825f9ac4) |
+
+| Contract on BSC testnet | Address |
+|---|---|
+| OutisVault | [0xf529ecc6aad5093c190b3520d0b1947601126fe2](https://testnet.bscscan.com/address/0xf529ecc6aad5093c190b3520d0b1947601126fe2) |
+| OutisFunder | [0x94d8d16e2b8622707faf5cac5a7e452231f35f5f](https://testnet.bscscan.com/address/0x94d8d16e2b8622707faf5cac5a7e452231f35f5f) |
+| Test dollar | [0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4](https://testnet.bscscan.com/address/0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4) |
+| Privacy Pools v2, our test copy | [0x99a620981658Cb4787D7dB5A907896119d9f2A17](https://testnet.bscscan.com/address/0x99a620981658Cb4787D7dB5A907896119d9f2A17) |
+
+**What is not proven yet:** answers from real attested models need NEAR AI credit, which the demo server does not have. Google sign-in and card payments pass their tests against stand-ins. Nothing runs on mainnet.
