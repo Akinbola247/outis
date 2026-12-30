@@ -7,7 +7,7 @@ import { big, point, signature, wireSpend, wireSplit, wirePoint, type CallReques
 export class GatewayError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
-export interface Paid { note: Note; cost: bigint; refund: bigint; cmax: bigint; upstream: CallResponse['upstream'] }
+export interface Paid { nullifier: string; note: Note; cost: bigint; refund: bigint; cmax: bigint; upstream: CallResponse['upstream'] }
 export interface Allowance { child: Note; rest: Note }
 
 export class OutisClient {
@@ -58,7 +58,7 @@ export class OutisClient {
     const { request, settle } = await proveSpend(this.prover, key, note, cmax);
     const r = await this.#send<CallResponse>('/v1/call', { spend: wireSpend(request), headers, body } satisfies CallRequest, 6, [425, 503]);
     const refund = big(r.settlement.refund, 'refund');
-    return { note: accept(key, settle(refund), signature(r.settlement.signature)), cost: cmax - refund, refund, cmax, upstream: r.upstream };
+    return { nullifier: request.nullifier.toString(), note: accept(key, settle(refund), signature(r.settlement.signature)), cost: cmax - refund, refund, cmax, upstream: r.upstream };
   }
   /** Follows a note through calls whose answers were lost, or that an Allowance holder made. */
   async sync(note: Note): Promise<{ note: Note; spent: bigint; calls: number; state: 'ready' | 'pending' | 'split' }> {
@@ -94,4 +94,6 @@ export class OutisClient {
   /** Asks for a deposit paid in shielded ZEC. Safe to repeat: the same deposit always gets the same order. */
   orderZec(q: ZecOrderRequest): Promise<ZecOrder> { return this.#send('/v1/zec', q); }
   zecOrder(id: string): Promise<ZecOrder> { return this.#send(`/v1/zec/${id}`); }
+  /** Test network only. Safe to repeat: an address that already has BNB gets no more. */
+  practiceBnb(to: string, value: bigint): Promise<{ sent: boolean }> { return this.#send('/v1/practice', { to, value: value.toString() }); }
 }

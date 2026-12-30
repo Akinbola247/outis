@@ -10,6 +10,7 @@ export const MAX_BODY = 512 * 1024, MAX_OUTPUT = 4096;
 export interface GatewayInfo {
   chainId: number; vault: `0x${string}`; funder: `0x${string}` | null; token: `0x${string}`; domain: string; signer: { x: string; y: string };
   operator: `0x${string}`; provider: 'near' | 'test'; testSigner: `0x${string}` | null; models: Model[]; zcash: 'main' | 'test' | null; credit: CreditInfo;
+  /** Test network only: the gateway hands out enough test BNB for a small deposit. */ practice: boolean;
 }
 /** Ways to start without BNB. `free` is the amount of the free credit in micro-dollars, `open` means it needs no sign-in (test network only). */
 export interface CreditInfo { free: string; open: boolean; google: string | null; card: 'live' | 'test' | null }
