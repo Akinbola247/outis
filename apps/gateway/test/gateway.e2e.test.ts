@@ -168,3 +168,21 @@ test('the gateway cancels a dishonest exit by itself and leaves an honest one al
   expect(await isOpen(good)).toBe(true);
   await expect(ask(p, 'spend while leaving')).rejects.toThrow('cashed out');
 }, 60_000);
+
+test('an RPC server that is behind, or a scan already running, never hides a deposit', async () => {
+  const f = await fund();
+  let behind = true, slow = false;
+  const pub = new Proxy(chain.pub, { get: (t: any, k) => k === 'getLogs' ? async (a: any) => (behind ? [] : t.getLogs(a))
+    : k === 'getBlockNumber' ? async (a: any) => { const n = await t.getBlockNumber(a); if (slow) await new Promise((r) => setTimeout(r, 1500)); return n; } : t[k] });
+  const watch = new VaultChain(pub, chain.wallet(0) as any, vault, new Store(':memory:'), 0n, () => {});
+  await watch.scan(); // the server answers "no events" for blocks it has not seen
+  expect(await watch.depositNote(f.note.did)).toBeUndefined();
+  behind = false;
+  expect(await watch.depositNote(f.note.did)).toBeDefined();
+  slow = true;
+  const running = watch.scan(); // has already picked its last block when the next deposit lands
+  await new Promise((r) => setTimeout(r, 300));
+  const g = await fund();
+  expect(await watch.depositNote(g.note.did)).toBeDefined();
+  await running;
+}, 60_000);
