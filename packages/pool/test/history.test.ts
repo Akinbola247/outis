@@ -11,3 +11,12 @@ function setup(load: () => RawLog[] = () => chain.slice(0, 3)) {
   const c = createPublicClient({ transport: withHistory(rpc, async () => ({ to: toHex(100), logs: load() })) });
   return { asked, get: async (f: object) => (await c.request({ method: 'eth_getLogs', params: [f] } as any) as RawLog[]).map((l) => Number(l.blockNumber)), c };
 }
+test('old events come from the kept list, with the same filters a server applies', async () => {
+  const { asked, get } = setup();
+  expect(await get({ fromBlock: toHex(0), toBlock: toHex(50) })).toEqual([10, 20, 30]);
+  expect(await get({ fromBlock: toHex(11), toBlock: toHex(29) })).toEqual([20]);
+  expect(await get({ address: A.toUpperCase().replace('0X', '0x'), fromBlock: toHex(0), toBlock: toHex(50) })).toEqual([10, 30]);
+  expect(await get({ topics: [[T(1), T(2)], T(7)], fromBlock: toHex(0), toBlock: toHex(50) })).toEqual([20, 30]);
+  expect(await get({ topics: [null, null], fromBlock: toHex(0), toBlock: toHex(50) })).toEqual([20, 30]); // too few topics never match
+  expect(asked).toEqual([]);
+});
