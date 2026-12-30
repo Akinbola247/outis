@@ -56,7 +56,7 @@ beforeAll(async () => {
   gw = await startGateway({ port: 18787, database: ':memory:', rpcUrl: 'http://127.0.0.1:18546', chainId: 31337, vault, funder: null, fromBlock: 0n,
     operatorKey: OP_KEY, noteSigningKey: secret, provider, scanMs: 300,
     zcash: { network: 'test', confirmations: 2, pollMs: 200, price: async () => zecPrice, wallet: { address: async () => 'utest1gateway', payments: async () => { if (zecDown) throw new Error('could not read the chain'); return zecPaid; } } }, 
-    credit: { free: U / 4n, freePerDay: 5, open: false, google: { clientId: CLIENT, keys: createLocalJWKSet({ keys: [{ ...(await exportJWK(google.publicKey)), kid: 'k1', alg: 'RS256' }] }) }, stripe: stripe('sk_test_x', 'https://outis.test', 'http://127.0.0.1:18788') },
+    practicePerDay: 2, credit: { free: U / 4n, freePerDay: 5, open: false, google: { clientId: CLIENT, keys: createLocalJWKSet({ keys: [{ ...(await exportJWK(google.publicKey)), kid: 'k1', alg: 'RS256' }] }) }, stripe: stripe('sk_test_x', 'https://outis.test', 'http://127.0.0.1:18788') },
     log: (m) => logs.push(m) });
   const { request } = await chain.pub.simulateContract({ address: usd, abi: testUsdAbi, functionName: 'mint', args: [op.account.address, 10n ** 20n], account: op.account }); // $100 to front ZEC orders
   await chain.pub.waitForTransactionReceipt({ hash: await op.writeContract(request) });
@@ -334,6 +334,23 @@ test('ZEC orders pause while the Zcash chain cannot be read, and nothing already
   expect(await deposited(z.order.id)).toBe(true);
   expect((await orderZec()).order.state).toBe('waiting');
 }, 60_000);
+
+test('practice BNB goes once to each address, a few times a day, and never in large amounts', async () => {
+  const to = (n: number) => `0x${n.toString(16).padStart(40, 'a')}` as Address, value = 2n * 10n ** 15n, has = (a: Address) => chain.pub.getBalance({ address: a });
+  await expect(client.practiceBnb(to(1), 10n ** 18n)).rejects.toThrow('about a dollar');
+  await expect(client.practiceBnb('0x12', value)).rejects.toThrow('not a BNB Chain address');
+  await Promise.all([client.practiceBnb(to(1), value), client.practiceBnb(to(1), value)]);
+  expect(await has(to(1))).toBe(value);
+  await client.practiceBnb(to(2), value);
+  await expect(client.practiceBnb(to(3), value)).rejects.toThrow('all been given out');
+  expect(await has(to(3))).toBe(0n);
+}, 30_000);
+
+test('says which address a request came from', async () => {
+  const seen = async (h: Record<string, string> = {}) => (await (await realFetch(`${URL_}/v1/seen`, { headers: h })).json()).address;
+  expect(await seen()).toContain('127.0.0.1');
+  expect(await seen({ 'fly-client-ip': '203.0.113.7' })).toBe('203.0.113.7');
+});
 
 test('notices a failed sync even though the Zcash wallet exits normally', () => {
   expect(syncError('Launching sync task...\nerror: Sync error.\ncaused by: server error\ncaused by: invalid consensus branch id 0x42e13092\nZingo CLI quit successfully.\n')).toContain('invalid consensus branch id');
