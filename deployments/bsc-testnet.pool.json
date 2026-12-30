@@ -1,0 +1,13 @@
+{
+  "poolAddress": "0x99a620981658Cb4787D7dB5A907896119d9f2A17",
+  "entrypointAddress": "0x2B262eBfCEd647363119C339C66C5417d6cc94C7",
+  "keystoreAddress": "0x40895D18F09B572F69983b969672C38A60766A64",
+  "aspRegistryAddress": "0xf4D8a328d48412Add077e5B0fC8592e1784E46D8",
+  "relayAddress": "0xf1D6C22AfE5341eFdA3E8d656c614EFe8fB7D907",
+  "relayerAddress": "0x197B007B66C39872d12377730f5F09B2f521f986",
+  "fromBlock": "151453603",
+  "aspUrl": "http://127.0.0.1:3001",
+  "relayerUrl": "http://127.0.0.1:3000",
+  "minDepositBNB": "0.001",
+  "official": false
+}
