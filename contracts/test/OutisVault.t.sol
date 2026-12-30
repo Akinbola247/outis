@@ -197,4 +197,11 @@ contract OutisVaultTest is Test {
     }
 
     /// Adding a refund in two steps equals adding it once.
+    function testFuzz_addBalanceIsAdditive(uint32 m, uint32 n) public view {
+        (uint256 x, uint256 y) = BabyJub.addBalance(0, 1, m);
+        (x, y) = BabyJub.addBalance(x, y, n);
+        (uint256 p, uint256 q) = BabyJub.addBalance(0, 1, uint64(m) + n);
+        assertEq(x, p);
+        assertEq(y, q);
+    }
 }
