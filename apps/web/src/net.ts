@@ -2,7 +2,9 @@
 // which are the same for every visitor. Every request is recorded so the user can see where it went.
 export type Route = 'mixnet' | 'direct' | 'files';
 export interface Flow { id: number; at: number; route: Route; what: string; host: string; ms?: number; bytes?: number; ok?: boolean }
-export type Status = { state: 'connecting' | 'ready' | 'failed'; route: Route; detail?: string };
+/** `step` is how far the newest attempt to connect has come, and `attempt` which one that is. */
+export type Step = 'client' | 'route' | 'reply';
+export type Status = { state: 'connecting' | 'ready' | 'failed'; route: Route; detail?: string; step?: Step; attempt?: number; /** How long connecting took. */ took?: number };
 
 const FILES = /^\/(assets|circuits|pool-circuits)\/|^\/(config\.json|favicon\.svg)?$/;
 const flows: Flow[] = [], listeners = new Set<() => void>();
@@ -28,12 +30,13 @@ export function connectWith(o: { exits: string[]; test: string }) { ({ exits, te
 export function connect(): Promise<typeof fetch> {
   return (outside ??= (async () => {
     if (direct) { setStatus({ state: 'ready', route: 'direct' }); return native; }
-    setStatus({ state: 'connecting', route: 'mixnet' });
+    setStatus({ state: 'connecting', route: 'mixnet', step: 'client', attempt: 1 });
+    const start = Date.now();
     try {
       const [{ mixFetch }, { race }] = await Promise.all([import('@nymproject/mix-fetch'), import('./tunnel.ts')]);
-      await race(exits, first);
+      await race(exits, first, (step, attempt) => { if (attempt >= (status.attempt ?? 1)) setStatus({ state: 'connecting', route: 'mixnet', step, attempt }); });
       failures = 0;
-      setStatus({ state: 'ready', route: 'mixnet' });
+      setStatus({ state: 'ready', route: 'mixnet', took: Date.now() - start });
       return mixFetch as unknown as typeof fetch;
     } catch (e) {
       outside = undefined;
@@ -72,6 +75,13 @@ export const routed: typeof fetch = async (input, init) => {
     return r;
   } catch (e) { flow.ok = false; throw e; } finally { flow.ms = Math.round(performance.now() - start); changed(); }
 };
+
+/** The one request that skips the mixnet on purpose. Only for the address check on the Privacy page, when someone asks for it. */
+export async function askDirectly(url: string): Promise<Response> {
+  const flow: Flow = { id: next++, at: Date.now(), route: 'direct', host: new URL(url).host, what: 'Address check, direct on purpose' }, start = performance.now();
+  flows.push(flow); changed();
+  try { const r = await inTime(native(url, { cache: 'no-store' }), 15_000, 'No answer.'); flow.ok = r.ok; return r; } catch (e) { flow.ok = false; throw e; } finally { flow.ms = Math.round(performance.now() - start); changed(); }
+}
 
 /** Shuts every other door, so a library cannot go around the mixnet by accident. The page's CSP does the same again. */
 export function install(f: typeof fetch) {

@@ -32,22 +32,24 @@ const inTime = <T>(p: Promise<T>, ms: number): Promise<T> => Promise.race([p, ne
  */
 const NEXT_AFTER = 15_000, AT_ONCE = 2, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000;
 /** Connects through whichever exit first brings back `test`. Later exits are chosen from the whole network, in case the list is bad. */
-export function race(exits: string[], test: string): Promise<void> {
+export function race(exits: string[], test: string, onStep: (step: 'client' | 'route' | 'reply', attempt: number) => void = () => {}): Promise<void> {
   current?.stop(); current = undefined;
   const list = [...exits].sort(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32 - 0.5), running = new Set<Attempt>();
   return new Promise((won, lost) => {
     let started = 0, pending = 0, over = false;
     const launch = async () => {
       if (over || started >= ATTEMPTS || running.size + pending >= AT_ONCE) return;
-      const exit = started++ < ATTEMPTS - 3 ? list.pop() : undefined;
+      const exit = started++ < ATTEMPTS - 3 ? list.pop() : undefined, number = started, step = (s: 'client' | 'route' | 'reply') => { if (!over) onStep(s, number); };
       let a: Attempt | undefined;
-      pending++;
+      pending++; step('client');
       try {
         try { a = await open(!!exit); } finally { pending--; }
         if (over) throw new Error('Another attempt was faster.');
         running.add(a);
         const h = a.handle;
+        step('route');
         await inTime(h.setupMixTunnel({ preferredIpr: exit, clientId: `outis-${crypto.randomUUID()}`, connectTimeoutMs: SETUP, iprAttemptTimeoutMs: 10_000, dnsTimeoutMs: 8_000 }), SETUP);
+        step('reply');
         const r = await inTime(h.mixFetch(test, { method: 'GET', headers: {} }), CARRY) as { status: number };
         if (r.status !== 200) throw new Error('No answer.');
         if (over) throw new Error('Another attempt was faster.');
