@@ -111,3 +111,17 @@ pnpm e2e bsc-testnet pool nym    # the whole product, live; saves every transact
 pnpm e2e:zec bsc-testnet         # the same, paid in real shielded testnet ZEC
 pnpm nym:report                  # measures what leaves the browser; writes docs/ROUTING.md
 ```
+
+## How it is built
+
+| Part | What it does |
+|---|---|
+| [contracts/](contracts/src) | `OutisVault` holds deposits and settles exits. `OutisFunder` swaps BNB on the way in. |
+| [circuits/](circuits/src) | Four Groth16 circuits: issue, spend, split, exit. |
+| [packages/core](packages/core/src) | Notes, proofs, the wallet client and answer checking. |
+| [packages/pool](packages/pool/src) | Privacy Pools v2 through 0xbow's SDK, without rescanning the chain on every visit. |
+| [apps/gateway](apps/gateway/src) | Checks payments, forwards encrypted questions, disputes dishonest exits, takes cards and ZEC, gives free credit. |
+| [apps/web](apps/web/src) | The wallet and chat app. Balances and conversations stay in the browser. |
+| [apps/approvals](apps/approvals/src) | Approves deposits in our testnet copy of Privacy Pools, and keeps its events for wallets. |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the protocol, and [docs/ROUTING.md](docs/ROUTING.md) lists everything that leaves the browser.
