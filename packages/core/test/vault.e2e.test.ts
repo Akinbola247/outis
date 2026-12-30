@@ -1,0 +1,64 @@
+// The whole money path with real proofs against the real contracts on a local chain.
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import type { Address } from 'viem';
+import { accept, addBalance, checkProof, commitment, createProver, newSeed, NoteSigner, nullifier, ownerHash, ownerSecret,
+  proveExit, proveIssue, proveSpend, proveSplit, testUsdAbi, toSolidity, vaultAbi, type Note, type VaultKey } from '../src/index.ts';
+import { nodeArtifacts } from '../src/node.ts';
+import { deployContract, deployVault } from '../../../scripts/lib/deploy.ts';
+import { startAnvil } from './anvil.ts';
+
+const U = 1_000_000n, HOUR = 3600, DAY = 86400;
+const prover = createProver(nodeArtifacts), signer = new NoteSigner(newSeed());
+let chain: Awaited<ReturnType<typeof startAnvil>>, vault: Address, usd: Address, key: VaultKey;
+const op = () => chain.wallet(0), user = () => chain.wallet(1);
+const stranger = '0x00000000000000000000000000000000000000ee' as Address;
+let payee = 0x1000n;
+const newPayee = () => `0x${(payee++).toString(16).padStart(40, '0')}` as Address;
+
+const send = async (w: ReturnType<typeof op>, functionName: string, args: unknown[]) => {
+  const { request } = await chain.pub.simulateContract({ address: vault, abi: vaultAbi, functionName, args, account: w.account } as any);
+  const r = await chain.pub.waitForTransactionReceipt({ hash: await w.writeContract(request as any) });
+  gas[functionName] = Number(r.gasUsed);
+  return r;
+};
+const gas: Record<string, number> = {};
+const cash = async (a: Address) => (await chain.pub.readContract({ address: usd, abi: testUsdAbi, functionName: 'balanceOf', args: [a] })) / 10n ** 12n;
+
+beforeAll(async () => {
+  chain = await startAnvil(18545);
+  usd = await deployContract(chain.pub, op(), 'TestUSD');
+  ({ vault } = await deployVault(chain.pub, op(), {
+    token: usd, scale: 10n ** 12n, minDeposit: U, maxDeposit: 1000n * U, maxTotal: 100_000n * U, window: HOUR, life: 30 * DAY,
+    operator: op().account.address, signer: signer.publicKey,
+  }));
+  key = { domain: await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'domain' }), signer: signer.publicKey };
+  for (const [fn, args] of [['mint', [user().account.address, 10n ** 22n]], ['approve', [vault, 10n ** 30n]]] as const) {
+    await chain.pub.waitForTransactionReceipt({ hash: await user().writeContract({ address: usd, abi: testUsdAbi, functionName: fn, args } as any) });
+  }
+}, 60_000);
+afterAll(() => { console.log('gas', gas); chain?.stop(); });
+
+async function fund(amount: bigint) {
+  const seed = newSeed(), salt = 1n, oh = ownerHash(seed, salt);
+  const did = await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'depositId', args: [user().account.address, oh, salt] });
+  const note: Note = { seed, did, index: 0, bal: amount };
+  const { proof, note: c } = await proveIssue(prover, note);
+  await send(user(), 'deposit', [amount, oh, salt, c.x, c.y, toSolidity(proof)]);
+  return { unsigned: note, note: accept(key, note, signer.sign(key.domain, c)), owner: ownerSecret(seed, salt), did };
+}
+/** One call: the operator checks the proof, returns what was not used, and signs. */
+async function call(n: Note, cmax: bigint, cost: bigint) {
+  const { request: q, settle } = await proveSpend(prover, key, n, cmax);
+  expect(await checkProof(nodeArtifacts, 'spend', [key.domain, key.signer.x, key.signer.y, q.cmax, q.nullifier, q.note.x, q.note.y], q.proof)).toBe(true);
+  const refund = cmax - cost, unsigned = settle(refund);
+  return { q, refund, unsigned, next: accept(key, unsigned, signer.sign(key.domain, addBalance(q.note, refund))) };
+}
+const startExit = async (n: Note, owner: bigint, to: Address, as = user()) => {
+  const e = await proveExit(prover, key, n, owner, to);
+  await (e.isSigned
+    ? send(as, 'startExit', [e.did, e.balance, e.nullifier, to, toSolidity(e.proof)])
+    : send(as, 'startExitKnown', [e.did, e.balance, e.nullifier, to, e.note.x, e.note.y, toSolidity(e.proof)]));
+  return e;
+};
+const challenge = (c: Awaited<ReturnType<typeof call>>, refund = c.refund) =>
+  send(op(), 'challengeSpend', [c.q.nullifier, c.q.cmax, refund, c.q.note.x, c.q.note.y, toSolidity(c.q.proof)]);
