@@ -275,3 +275,18 @@ async function orderZec(amount = 10n * U, salt = 1n) {
 }
 const deposited = (id: string) => until(async () => (await client.zecOrder(id)).state === 'deposited');
 const settleDown = () => new Promise((r) => setTimeout(r, 900)); // several polls
+
+test('a ZEC payment becomes a Purse that only its owner can spend and withdraw', async () => {
+  const z = await orderZec();
+  expect([z.order.state, z.order.zat]).toEqual(['waiting', '20200000']); // $10 at $50, plus 1%
+  expect(await client.orderZec(z.q)).toEqual(z.order); // asking twice is one order
+  const p = pay([z.order.memo], 20_200_000n, { confirmations: 0 });
+  await settleDown();
+  expect(await client.zecOrder(z.order.id)).toMatchObject({ state: 'waiting', received: '20200000' }); // seen, not confirmed
+  p.confirmations = 2;
+  expect(await deposited(z.order.id)).toBe(true);
+  expect(await chain.pub.getBalance({ address: z.gasTo })).toBeGreaterThan(0n);
+  const purse1 = purse(await client.claim(z.first));
+  expect((await ask(purse1, 'paid with zec')).text.length).toBeGreaterThan(0);
+  expect(await isOpen(await exit(purse1.n, z.owner))).toBe(true);
+}, 60_000);
