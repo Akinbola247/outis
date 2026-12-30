@@ -110,3 +110,18 @@ test('an answer that costs more than was held is charged but not delivered', asy
   expect([e.charged, p.n.bal]).toEqual([cap, 10n * U - cap]);
   await expect(ask(p, 'x'.repeat(MAX_BODY))).rejects.toThrow('too long');
 }, 60_000);
+
+test('the same balance cannot pay twice, even at the same moment', async () => {
+  const { note } = await fund(), cap = BigInt((await client.model(MODEL)).cap);
+  const q = wireSpend((await proveSpend(prover, await client.key(), note, cap)).request);
+  const body = (t: string) => JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: t }] });
+  const other = { ...wireSpend((await proveSpend(prover, await client.key(), { ...note }, cap)).request), note: { x: '1', y: '2' } };
+  const go = (spend: object, t: string) => realFetch(`${URL_}/v1/call`, { method: 'POST', body: JSON.stringify({ spend, headers: {}, body: body(t) }) });
+  const r = await Promise.all([go(q, 'a'), go(q, 'b'), go(q, 'c')]);
+  expect(r.filter((x) => x.ok).length).toBeGreaterThan(0);
+  expect(r.every((x) => [200, 409, 425].includes(x.status))).toBe(true);
+  const paid = await Promise.all(r.filter((x) => x.ok).map((x) => x.text()));
+  expect(new Set(paid).size).toBe(1);
+  expect(await (await go(q, 'a')).text()).toBe(paid[0]); // a retry gets the same answer, not a second charge
+  expect((await go(other, 'a')).status).toBe(409);
+}, 60_000);
