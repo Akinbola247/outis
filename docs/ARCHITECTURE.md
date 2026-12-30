@@ -12,3 +12,26 @@
  │ Privacy Pools ──▶ OutisFunder (swap) ──▶ OutisVault (deposits, exits, disputes)│
  └───────────────────────────────────────────────────────────────────────────────┘
 ```
+
+## Balances are notes
+
+A note is a Pedersen commitment on the BabyJubjub curve:
+
+```
+C = balance·G + deposit·L + nk·K + r·H
+```
+
+The operator signs `C` without learning what is in it. To spend, the wallet proves in zero knowledge that it holds a signed note with enough in it, reveals the note's nullifier `Poseidon(nk)`, and supplies a new commitment worth `balance − hold`. The nullifier stops a second spend. Nothing links it to the signed note.
+
+`hold` is the most a call to that model can cost, a few cents. Everyone using a model holds the same amount, so it identifies nobody. The gateway keeps it small by limiting the size of a request and cutting calls off after three minutes. A changed client that still runs over the hold is charged it and gets no answer.
+
+**The refund needs no second proof.** Commitments add up, so the operator turns the new note into one worth `refund` more by adding `refund·G`, then signs the result. The wallet knows the refund and can open the new note.
+
+| Circuit | Proves | Constraints |
+|---|---|---|
+| issue | The first note holds exactly what was deposited | 1,948 |
+| spend | A signed note covers the hold, and the next note holds the rest | 8,577 |
+| split | A signed note equals the sum of two new ones | 10,525 |
+| exit | The holder also has the deposit's owner secret | 6,856 |
+
+Every signature covers a hash of the chain ID and the vault address, so notes cannot be replayed elsewhere.
