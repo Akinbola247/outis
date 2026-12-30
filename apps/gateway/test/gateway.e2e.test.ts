@@ -235,3 +235,14 @@ test('free credit has a daily limit, even when many ask at once', async () => {
   expect(given).toBe(5);
   expect(r.some((x) => x.status === 'rejected' && /given out/.test(x.reason.message))).toBe(true);
 }, 60_000);
+
+test('an encrypted backup comes back when the same account signs in elsewhere', async () => {
+  const save = async (text: string, sub: string) => client.saveBackup(text, await idToken(sub, googleNonce(text)));
+  await save('v1.sealed', 'alice');
+  await expect(client.saveBackup('v1.other', await idToken('alice', googleNonce('v1.sealed')))).rejects.toMatchObject({ status: 401 });
+  const n = credit(U / 4n), r = await client.freeCredit(n, await signIn(n, 'alice'));
+  expect(r).toEqual({ note: null, backup: 'v1.sealed' });
+  // Someone who saved a wallet but never had the credit gets the wallet back even when today's credit has run out.
+  await save('v1.late', 'zoe'); const m = credit(U / 4n);
+  expect(await client.freeCredit(m, await signIn(m, 'zoe'))).toEqual({ note: null, backup: 'v1.late' });
+}, 60_000);
