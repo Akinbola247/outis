@@ -1,0 +1,82 @@
+// A wallet, a gateway and a real contract, talking over HTTP. Only the AI model is a stand-in.
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import type { Address } from 'viem';
+import { CallFailed, commitment, costOf, createProver, CREDIT_DID, googleNonce, MAX_BODY, newSeed, NoteSigner, nullifier, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue,
+  proveSpend, testUsdAbi, wirePoint, toSolidity, vaultAbi, wireSpend, type Note } from '@outis/core';
+import { nodeArtifacts } from '@outis/core/node';
+import { deployContract, deployVault } from '../../../scripts/lib/deploy.ts';
+import { startAnvil } from '../../../packages/core/test/anvil.ts';
+import { nearProvider, testProvider } from '../src/providers.ts';
+import { settleInterrupted } from '../src/app.ts';
+import { VaultChain } from '../src/chain.ts';
+import { Store } from '../src/db.ts';
+import { startGateway } from '../src/server.ts';
+import { stripe } from '../src/credit.ts';
+import { jsonIn, syncError, ZingoWallet, type Payment } from '../src/zcash.ts';
+
+const U = 1_000_000n, HOUR = 3600, MODEL = 'outis/test-model', URL_ = 'http://127.0.0.1:18787';
+const OP_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
+const prover = createProver(nodeArtifacts), secret = newSeed(), realFetch = globalThis.fetch;
+let chain: Awaited<ReturnType<typeof startAnvil>>, vault: Address, usd: Address, gw: Awaited<ReturnType<typeof startGateway>>;
+const provider = testProvider(OP_KEY), client = new OutisClient(URL_, realFetch, prover), ai = new PrivateAI(client);
+const logs: string[] = [], zecPaid: Payment[] = []; let zecPrice = 50_000_000n; // $50
+let zecDown = false;
+const pay = (order: string[], zat: bigint, o: Partial<Payment> = {}) => { zecPaid.push({ txid: `t${zecPaid.length}`, zat, memos: order, confirmations: 5, time: Date.now() / 1000, ...o }); return zecPaid.at(-1)!; };
+const google = await generateKeyPair('RS256'), CLIENT = 'outis.apps.googleusercontent.com';
+const idToken = (sub: string, nonce: string, o: { aud?: string; iss?: string; exp?: string; key?: CryptoKey } = {}) => new SignJWT({ nonce }).setProtectedHeader({ alg: 'RS256', kid: 'k1' })
+  .setSubject(sub).setIssuer(o.iss ?? 'https://accounts.google.com').setAudience(o.aud ?? CLIENT).setIssuedAt().setExpirationTime(o.exp ?? '1h').sign(o.key ?? google.privateKey);
+/** Stands in for Stripe's API, over real HTTP. */
+const sessions = new Map<string, any>(); let shop: Server;
+const user = () => chain.wallet(1);
+const tx = async (functionName: string, args: unknown[], address = vault, abi: any = vaultAbi) => {
+  const { request } = await chain.pub.simulateContract({ address, abi, functionName, args, account: user().account } as any);
+  return chain.pub.waitForTransactionReceipt({ hash: await user().writeContract(request as any) });
+};
+
+beforeAll(async () => {
+  chain = await startAnvil(18546);
+  const op = chain.wallet(0);
+  usd = await deployContract(chain.pub, op, 'TestUSD');
+  ({ vault } = await deployVault(chain.pub, op, { token: usd, scale: 10n ** 12n, minDeposit: U, maxDeposit: 1000n * U, maxTotal: 100_000n * U,
+    window: HOUR, life: 30 * 86400, operator: op.account.address, signer: new NoteSigner(secret).publicKey }));
+  await tx('mint', [user().account.address, 10n ** 22n], usd, testUsdAbi);
+  await tx('approve', [vault, 10n ** 30n], usd, testUsdAbi);
+  shop = createServer((q, r) => {
+    let b = ''; q.on('data', (d) => { b += d; }).on('end', () => {
+      const f = new URLSearchParams(b), id = q.url!.split('/')[4] ?? `cs_${sessions.size + 1}`;
+      if (q.method === 'POST') sessions.set(id, { id, url: `https://checkout.stripe.test/${id}`, status: 'open', payment_status: 'unpaid', form: Object.fromEntries(f) });
+      r.writeHead(sessions.has(id) && q.headers.authorization === 'Bearer sk_test_x' ? 200 : 401).end(JSON.stringify(sessions.get(id) ?? { error: { message: 'no' } }));
+    });
+  }).listen(18788);
+  gw = await startGateway({ port: 18787, database: ':memory:', rpcUrl: 'http://127.0.0.1:18546', chainId: 31337, vault, funder: null, fromBlock: 0n,
+    operatorKey: OP_KEY, noteSigningKey: secret, provider, scanMs: 300,
+    zcash: { network: 'test', confirmations: 2, pollMs: 200, price: async () => zecPrice, wallet: { address: async () => 'utest1gateway', payments: async () => { if (zecDown) throw new Error('could not read the chain'); return zecPaid; } } }, 
+    credit: { free: U / 4n, freePerDay: 5, open: false, google: { clientId: CLIENT, keys: createLocalJWKSet({ keys: [{ ...(await exportJWK(google.publicKey)), kid: 'k1', alg: 'RS256' }] }) }, stripe: stripe('sk_test_x', 'https://outis.test', 'http://127.0.0.1:18788') },
+    log: (m) => logs.push(m) });
+  const { request } = await chain.pub.simulateContract({ address: usd, abi: testUsdAbi, functionName: 'mint', args: [op.account.address, 10n ** 20n], account: op.account }); // $100 to front ZEC orders
+  await chain.pub.waitForTransactionReceipt({ hash: await op.writeContract(request) });
+  globalThis.fetch = ai.wrap(realFetch);
+}, 60_000);
+afterAll(() => { globalThis.fetch = realFetch; gw?.stop(); shop?.close(); chain?.stop(); });
+
+async function fund(amount = 10n * U) {
+  const seed = newSeed(), oh = ownerHash(seed, 1n);
+  const did = await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'depositId', args: [user().account.address, oh, 1n] });
+  const first: Note = { seed, did, index: 0, bal: amount }, { proof, note } = await proveIssue(prover, first);
+  await tx('deposit', [amount, oh, 1n, note.x, note.y, toSolidity(proof)]);
+  return { note: await client.claim(first), first, owner: ownerSecret(seed, 1n) };
+}
+const purse = (n: Note) => { const p = { n, get: () => p.n, set: (x: Note) => { p.n = x; } }; return p; };
+const ask = (p: ReturnType<typeof purse>, content: string) => ai.ask(p, MODEL, [{ role: 'user', content }]);
+const exit = async (n: Note, owner: bigint) => {
+  const e = await proveExit(prover, await client.key(), n, owner, '0x00000000000000000000000000000000000000ee');
+  await tx('startExit', [e.did, e.balance, e.nullifier, e.to, toSolidity(e.proof)]);
+  return e.nullifier;
+};
+const isOpen = async (nf: bigint) => (await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'exits', args: [nf] }))[2] !== 0n;
+const until = async (f: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
