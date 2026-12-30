@@ -148,3 +148,11 @@ test('a wallet that lost the answer finds its balance again', async () => {
   expect(commitment(s.note)).toEqual(commitment(p.n));
   expect([s.note.bal, s.calls]).toEqual([p.n.bal, 2]);
 }, 60_000);
+
+test('an Allowance spends, and the Purse sees the total but not the questions', async () => {
+  const f = await fund(), s = await client.split(f.note, 3n * U), p = purse(s.child);
+  const a = await ask(p, 'from the team');
+  const seen = await client.sync(s.child);
+  expect([seen.spent, seen.calls, s.rest.bal]).toEqual([BigInt(a.receipt.cost), 1, 7n * U]);
+  await expect(ai.ask(purse(f.note), MODEL, [{ role: 'user', content: 'x' }])).rejects.toThrow('already used');
+}, 60_000);
