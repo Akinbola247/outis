@@ -7,3 +7,5 @@
 **It relies on the hardware.** The guarantee that nobody reads your question comes from Intel and NVIDIA attestation. Physical attacks on such machines have been published. Outis checks the attestation; it cannot detect a machine whose owner has broken it open.
 
 **It is only as anonymous as its crowd.** With few users, timing gives things away: a deposit and a first question a minute apart probably belong together. Waiting helps, and so does using the standard amounts. The first $10 Purse of the day is not very anonymous.
+
+**Starting fast costs some of that crowd.** If you sign in with Google or pay by card and ask a question a few seconds later, someone watching our server live could guess the two belong together. The server records only the day. To be harder to match, add funds first and ask later.
