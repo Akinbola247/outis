@@ -11,3 +11,5 @@
 **Starting fast costs some of that crowd.** If you sign in with Google or pay by card and ask a question a few seconds later, someone watching our server live could guess the two belong together. The server records only the day. To be harder to match, add funds first and ask later.
 
 **We suggest the way out of the mixnet.** Our server lists Nym exits that work, and the wallet tries those first. An exit sees that somebody reached Outis, never who. That is no more than we see ourselves, but you are trusting our list to be honest.
+
+**Google and Stripe know you are a customer.** They learn that you use Outis and when you signed in or paid. They learn nothing about your questions.
