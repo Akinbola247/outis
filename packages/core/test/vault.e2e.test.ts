@@ -123,3 +123,17 @@ test('an Allowance can spend but not cash out, and the Purse can take it back un
   await send(user(), 'finishExit', [e2.nullifier]);
   expect([await cash(a), await cash(b)]).toEqual([80n * U, 20n * U - 9_000n]);
 }, 60_000);
+
+test('tampering fails', async () => {
+  const f = await fund(10n * U), e = await proveExit(prover, key, f.note, f.owner, newPayee());
+  await expect(send(user(), 'startExit', [e.did, e.balance, e.nullifier, stranger, toSolidity(e.proof)])).rejects.toThrow('BadProof');
+  await expect(send(user(), 'startExit', [e.did, e.balance + 1n, e.nullifier, e.to, toSolidity(e.proof)])).rejects.toThrow('BadProof');
+  await expect(proveSpend(prover, key, f.note, 11n * U)).rejects.toThrow('too low');
+  const forged = { ...f.note, bal: 20n * U };
+  await expect(proveSpend(prover, key, forged, U)).rejects.toThrow();
+  const { request: q } = await proveSpend(prover, key, f.note, U);
+  const signals = [key.domain, key.signer.x, key.signer.y, 1n, q.nullifier, q.note.x, q.note.y];
+  expect(await checkProof(nodeArtifacts, 'spend', signals, q.proof)).toBe(false);
+  expect(q.nullifier).toBe(nullifier(f.note));
+  expect(commitment(f.unsigned)).toEqual(commitment(f.note));
+}, 60_000);
