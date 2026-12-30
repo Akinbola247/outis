@@ -27,3 +27,5 @@
 **The operator can stall, but not steal a deposit.** It could refuse to answer or withhold a refund. You can then withdraw through the contract from your last good balance. It cannot take an unspent deposit before the deposit expires.
 
 **Withdraw before the deposit expires.** Afterwards you can still spend the balance, but not withdraw it.
+
+**Your browser holds the money.** Balances are stored unencrypted in this browser. Clear it without a backup and they are gone. The backup file can spend them, so treat it like cash. So is an Allowance link.
