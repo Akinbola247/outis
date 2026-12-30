@@ -186,3 +186,12 @@ test('an RPC server that is behind, or a scan already running, never hides a dep
   expect(await watch.depositNote(g.note.did)).toBeDefined();
   await running;
 }, 60_000);
+
+test('a call cut off by a crash is refunded in full', async () => {
+  const f = await fund(), key = await client.key(), cap = BigInt((await client.model(MODEL)).cap);
+  const { request } = await proveSpend(prover, key, f.note, cap);
+  gw.store.claim(nullifier(f.note).toString(), 'spend', wireSpend(request));
+  expect((await client.sync(f.note)).state).toBe('pending');
+  settleInterrupted(gw.store, new NoteSigner(secret), key.domain);
+  expect((await client.sync(f.note)).note.bal).toBe(10n * U);
+}, 60_000);
