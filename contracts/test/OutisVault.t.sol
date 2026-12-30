@@ -91,4 +91,24 @@ contract OutisVaultTest is Test {
         v.finishExit(6);
     }
 
+    function test_challengeOnlyByOperatorInsideWindow() public {
+        uint64 d = _deposit(10 * U, 1);
+        v.startExit(d, 4 * U, 5, out, ok);
+        vm.expectRevert(OutisVault.NotOperator.selector);
+        v.challengeSpend(5, 2, 1, 0, 1, ok);
+        vm.startPrank(op);
+        vm.expectRevert(OutisVault.BadProof.selector);
+        v.challengeSpend(5, 2, 1, 0, 1, bad);
+        vm.expectRevert(OutisVault.BadAmount.selector);
+        v.challengeSpend(5, 2, 3, 0, 1, ok);
+        v.challengeSpend(5, 2, 1, 0, 1, ok);
+        assertTrue(v.known(keccak256(abi.encode(BabyJub.GX, BabyJub.GY))));
+        vm.stopPrank();
+        v.startExit(d, 4 * U, 6, out, ok);
+        skip(1 hours);
+        vm.prank(op);
+        vm.expectRevert(OutisVault.TooLate.selector);
+        v.challengeSpend(6, 2, 1, 0, 1, ok);
+    }
+
 }
