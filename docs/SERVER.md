@@ -41,3 +41,12 @@ When `PUBLIC_URL` is an `https://` address, the server also tests Nym exits, one
 - **Don't leave it off for hours.** Public RPC servers delete old events, some after about six hours. The gateway reads on from where it stopped, so after a longer break it needs an `RPC_URL` that keeps history. The test pool's services find old events by themselves.
 - **Keep the disk.** `/app/data` holds the evidence for cancelling dishonest exits, unfinished card orders and people's encrypted backups. It also holds the test pool's events. Fly takes a snapshot every day. If you move to another machine, stop the old gateway first and take `gateway-*.sqlite` with you.
 - **Watch it.** Point an uptime monitor at `/v1/health`. `"ok": false` means it has not read BNB Chain for two minutes.
+
+## Changing things
+
+```bash
+pnpm launch bsc-testnet https://your-app.fly.dev && fly deploy --ha=false    # new code or a new app build
+fly secrets set NEARAI_API_KEY=... --app your-app                            # switches from the test model to real answers
+fly logs --app your-app
+fly apps destroy your-app                                                    # stops the cost and deletes the records
+```
