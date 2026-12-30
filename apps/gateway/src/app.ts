@@ -10,6 +10,7 @@ import type { CreditDesk } from './credit.ts';
 import type { Store } from './db.ts';
 import type { Provider } from './providers.ts';
 import { Refused } from './refused.ts';
+import type { PracticeDesk } from './practice.ts';
 import type { ZecDesk } from './zcash.ts';
 
 export interface Deps {
@@ -17,7 +18,7 @@ export interface Deps {
   log: (m: string) => void; maxConcurrent?: number;
   /** Test network only: `asp` and `relayer` base URLs. */
   pool?: Record<string, string>;
-  zec?: ZecDesk; credit?: CreditDesk;
+  zec?: ZecDesk; credit?: CreditDesk; practice?: PracticeDesk;
 }
 
 export function createApp(d: Deps) {
@@ -37,6 +38,9 @@ export function createApp(d: Deps) {
 
   app.get('/v1/health', (c) => c.json({ ok: Date.now() - d.chain.lastScan < 120_000, provider: d.provider.kind }));
   app.get('/v1/info', (c) => c.json(d.info));
+
+  /** The address this request came from, so anyone can check what we see. It is not logged or stored. */
+  app.get('/v1/seen', (c) => c.json({ address: c.req.header('fly-client-ip') ?? (c.env as { incoming?: { socket: { remoteAddress?: string } } })?.incoming?.socket.remoteAddress ?? null }, 200, { 'cache-control': 'no-store' }));
 
   app.post('/v1/claim', async (c) => {
     const q = await json(c), did = parse(() => big(q.did, 'did'));
@@ -115,6 +119,7 @@ export function createApp(d: Deps) {
     app.get('/v1/zec/:id', (c) => c.json(zec.status(c.req.param('id'))));
   }
 
+  if (d.practice) { const practice = d.practice; app.post('/v1/practice', async (c) => c.json(await practice.give(await json(c)))); }
   if (d.credit) {
     const credit = d.credit;
     app.post('/v1/credit', async (c) => c.json(await credit.free(await json(c))));
