@@ -62,3 +62,19 @@ const startExit = async (n: Note, owner: bigint, to: Address, as = user()) => {
 };
 const challenge = (c: Awaited<ReturnType<typeof call>>, refund = c.refund) =>
   send(op(), 'challengeSpend', [c.q.nullifier, c.q.cmax, refund, c.q.note.x, c.q.note.y, toSolidity(c.q.proof)]);
+
+test('spend, then walk away with the exact remainder; operator collects the exact usage', async () => {
+  const f = await fund(10n * U), to = newPayee();
+  let n = f.note;
+  for (const cost of [1234n, 40_000n, 777n]) n = (await call(n, 50_000n, cost)).next;
+  const e = await startExit(n, f.owner, to);
+  await expect(send(user(), 'finishExit', [e.nullifier])).rejects.toThrow('TooEarly');
+  await chain.warp(HOUR);
+  await send(user(), 'finishExit', [e.nullifier]);
+  expect(await cash(to)).toBe(10n * U - 42_011n);
+  await expect(send(op(), 'sweep', [f.did])).rejects.toThrow('TooEarly');
+  await chain.warp(31 * DAY);
+  const before = await cash(op().account.address);
+  await send(op(), 'sweep', [f.did]);
+  expect(await cash(op().account.address) - before).toBe(42_011n);
+}, 60_000);
