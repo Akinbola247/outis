@@ -339,3 +339,18 @@ test('notices a failed sync even though the Zcash wallet exits normally', () => 
   expect(syncError('Launching sync task...\nerror: Sync error.\ncaused by: server error\ncaused by: invalid consensus branch id 0x42e13092\nZingo CLI quit successfully.\n')).toContain('invalid consensus branch id');
   expect(syncError('Launching sync task...\nZingo CLI quit successfully.\n')).toBeUndefined();
 });
+
+test('a stalled view-only wallet is rebuilt, and one that can spend is left alone', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'outis-zec-')), bin = join(dir, 'wallet.sh');
+  // Stalls whenever a wallet file is there, like the real one after an interrupted run.
+  writeFileSync(bin, `#!/bin/bash\nwhile [ "$1" != --data-dir ]; do shift; done\n[ -e "$2/zingo-wallet.dat" ] && exec sleep 20\necho '{'; echo '"height": 7'; echo '}'\n`, { mode: 0o755 });
+  for (const key of ['uviewtest1', undefined]) {
+    const d = join(dir, key ?? 'spending'), file = join(d, 'zingo-wallet.dat'), w = new ZingoWallet(bin, d, 'test', 'https://x', key, 1);
+    w.patience = { first: 5_000, later: 300 };
+    mkdirSync(d); writeFileSync(file, 'half');
+    await expect(w.command(['height'], true)).rejects.toThrow('stalled');
+    expect(existsSync(file)).toBe(!key);
+    if (key) expect(await w.command(['height'], true)).toEqual({ height: 7 });
+  }
+  rmSync(dir, { recursive: true });
+}, 20_000);
