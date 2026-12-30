@@ -248,9 +248,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/schibsted-grotesk':
-        specifier: 6.0.1
-        version: 6.0.1
+      '@fontsource-variable/commissioner':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource-variable/spline-sans-mono':
+        specifier: 5.3.1
+        version: 5.3.1
       '@nymproject/mix-fetch':
         specifier: 3.1.2
         version: 3.1.2
@@ -744,8 +747,11 @@ packages:
   '@ethersproject/wordlists@5.8.0':
     resolution: {integrity: sha512-2df9bbXicZws2Sb5S6ET493uJ0Z84Fjr3pC4tu/qlnZERibZCeUVuqdtt+7Tv9xxhUxHoIekIA7avrKUWHrezg==}
 
-  '@fontsource-variable/schibsted-grotesk@6.0.1':
-    resolution: {integrity: sha512-zFRV+tYg8CNX9I22UvAG/RGOj+oeobfH2DeyVcyoDWvsiXXjpPx/hs0glx5LDWc3kAB99RvncrB5gG2yJfv+pw==}
+  '@fontsource-variable/commissioner@5.3.1':
+    resolution: {integrity: sha512-zIgQCJQ76OrCrnjOPEnZbC6wf5uAsN1S7IOybqCBaRtCE1S5OwGEfS548QEgKEt8NNlHA9etyStzIoVCd7tfzw==}
+
+  '@fontsource-variable/spline-sans-mono@5.3.1':
+    resolution: {integrity: sha512-MvYfJVplqIhi70lM5+B5YX7iMrZ72l0273LDaNrx2m04wtK8sVQDH5GiF/HrjCNNtHzM1pwI4N005p5tVGu2KQ==}
 
   '@freedomofpress/crypto-browser@0.3.0':
     resolution: {integrity: sha512-Mkx0syUO1mBZE8Xrq35NpGgjrUooKWJ98Lq3b1V6Km8GE61DEgBc6H8ffzxji6SwSav0hYbQALK8+brXFBjYwQ==}
@@ -4046,7 +4052,9 @@ snapshots:
       '@ethersproject/properties': 5.8.0
       '@ethersproject/strings': 5.8.0
 
-  '@fontsource-variable/schibsted-grotesk@6.0.1': {}
+  '@fontsource-variable/commissioner@5.3.1': {}
+
+  '@fontsource-variable/spline-sans-mono@5.3.1': {}
 
   '@freedomofpress/crypto-browser@0.3.0':
     dependencies:
@@ -4824,7 +4832,7 @@ snapshots:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.6(@types/node@22.20.0)(esbuild@0.28.2)(tsx@4.23.18)(yaml@2.9.1)
 
-  '@vitest/mocker@5.1.2(vite@8.4.6(@types/node@22.20.0)(tsx@4.23.18))':
+  '@vitest/mocker@5.1.2(vite@8.4.6(@types/node@22.20.0)(esbuild@0.28.2)(tsx@4.23.18)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
@@ -7089,7 +7097,7 @@ snapshots:
   vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.0)(vite@8.4.6(@types/node@22.20.0)(esbuild@0.28.2)(tsx@4.23.18)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@22.20.0)(tsx@4.23.18))
+      '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@22.20.0)(esbuild@0.28.2)(tsx@4.23.18)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0

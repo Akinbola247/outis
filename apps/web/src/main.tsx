@@ -1,4 +1,5 @@
-import '@fontsource-variable/schibsted-grotesk';
+import '@fontsource-variable/commissioner/full.css';
+import '@fontsource-variable/spline-sans-mono';
 import './styles.css';
 import { Buffer } from 'buffer';
 import { createRoot } from 'react-dom/client';
