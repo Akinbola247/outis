@@ -290,3 +290,16 @@ test('a ZEC payment becomes a Purse that only its owner can spend and withdraw',
   expect((await ask(purse1, 'paid with zec')).text.length).toBeGreaterThan(0);
   expect(await isOpen(await exit(purse1.n, z.owner))).toBe(true);
 }, 60_000);
+
+test('ZEC payments that are short, shared between orders or unknown are not credited', async () => {
+  const a = await orderZec(), b = await orderZec();
+  pay([a.order.memo], 10_000_000n); // half
+  pay([a.order.memo, b.order.memo], 90_000_000n); // one transaction naming two orders
+  pay(['outis:' + 'f'.repeat(32)], 90_000_000n); pay(['hello'], 90_000_000n);
+  await settleDown();
+  expect((await client.zecOrder(a.order.id)).state).toBe('waiting');
+  expect((await client.zecOrder(b.order.id)).state).toBe('waiting');
+  expect(logs.some((l) => l.includes('names several orders'))).toBe(true);
+  pay([a.order.memo], 10_200_000n); // the rest
+  expect(await deposited(a.order.id)).toBe(true);
+}, 60_000);
