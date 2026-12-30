@@ -26,3 +26,4 @@ test('signature verifies under circomlibjs and rejects changes', () => {
   expect(verifySignature(10n, s.publicKey, c, sig)).toBe(false);
   expect(verifySignature(9n, s.publicKey, addBalance(c, 1n), sig)).toBe(false);
 });
+test('hash matches circomlibjs', () => expect(hash1(n.nk)).toBe(po.F.toObject(po([n.nk]))));
