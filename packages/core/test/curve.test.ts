@@ -14,3 +14,7 @@ test('commitment matches circomlibjs', () => {
   const p = [m(generators.G, n.bal), m(generators.L, n.did), m(generators.K, n.nk), m(generators.H, n.r)].reduce((x, y) => b.addPoint(x, y));
   expect(commit(n)).toEqual({ x: F.toObject(p[0]), y: F.toObject(p[1]) });
 });
+test('refund adds to the hidden balance', () => {
+  expect(addBalance(commit(n), 77n)).toEqual(commit({ ...n, bal: n.bal + 77n }));
+  expect(addBalance(commit(n), 0n)).toEqual(commit(n));
+});
