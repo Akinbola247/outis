@@ -144,4 +144,10 @@ contract OutisVaultTest is Test {
         assertEq(t.balanceOf(out), 3e18);
     }
 
+    function test_unknownNoteRejected() public {
+        uint64 d = _deposit(10 * U, 1);
+        vm.expectRevert(OutisVault.UnknownNote.selector);
+        v.startExitKnown(d, U, 6, out, 98, 99, ok);
+    }
+
 }
