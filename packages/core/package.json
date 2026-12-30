@@ -1,0 +1,16 @@
+{
+  "name": "@outis/core",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./node": "./src/node.ts" },
+  "scripts": { "test": "vitest run" },
+  "dependencies": {
+    "@nearai/inference-sdk": "0.6.0",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "poseidon-lite": "0.3.0",
+    "snarkjs": "0.7.5",
+    "viem": "2.58.16"
+  },
+  "devDependencies": { "circomlibjs": "0.1.7", "vitest": "5.1.2" }
+}
