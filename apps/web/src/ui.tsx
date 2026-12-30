@@ -27,7 +27,7 @@ export function useAction(explain: (e: unknown) => string) {
 }
 export const Failed = ({ children }: { children?: ReactNode }) => (children ? <p className="failed" role="alert">{children}</p> : null);
 export const Tx = ({ engine, hash, children }: { engine: Engine; hash: string; children: ReactNode }) => <a href={`${engine.config.explorer}/tx/${hash}`} target="_blank" rel="noreferrer">{children}</a>;
-export const Eye = ({ size = 38 }: { size?: number }) => <svg className="eye" viewBox="0 0 36 24" width={size} height={size * 25 / 38} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M3 6C10 16.5 26 16.5 33 6M18 14v6.5M9.2 11.2 6 16.6M26.8 11.2l3.2 5.4" /></svg>;
+export const Eye = ({ size = 38 }: { size?: number }) => <svg className="eye" viewBox="0 0 36 24" width={size} height={size * 25 / 38} aria-hidden="true" fill="currentColor"><path d="M1 4C9 16.800 27 16.800 35 4C27 11 9 11 1 4ZM17.200 15.800h1.600l.6 5.400h-2.800zM9.600 14.100 8.200 13.300 5 17.400 7.500 18.900zM26.400 14.100l1.400-.8 3.200 4.100-2.500 1.500z" /></svg>;
 const PATHS = {
   plus: 'M10 4v12M4 10h12', menu: 'M3 6h14M3 10h14M3 14h14', more: 'm7 8 3-3 3 3m-6 4 3 3 3-3', close: 'M5.500 5.500l9 9m0-9-9 9', out: 'M8 4H4.500v12H8m4.500-9.500L16 10l-3.500 3.500M16 10H8',
   wallet: 'M3.500 6.500h13v9.500h-13zm0 0 9.500-3v3m0 4.700h.6', shield: 'm10 2.500 6 2.300v4.700c0 3.800-2.400 6.500-6 8-3.600-1.500-6-4.200-6-8V4.800z',
