@@ -17,3 +17,5 @@
 **Credit is a promise, not a deposit.** Money from a card and free credit can be spent, but not withdrawn from the contract. If Outis disappears, it is gone. Crypto deposits do not have this problem.
 
 **A backup is as strong as its passphrase.** We store it encrypted. Someone who stole our database could try passphrases against it.
+
+**Logging out deletes this browser's copy.** The app offers to save the balance first. A Google backup holds the balance but not the conversations; a backup file holds both. Without either, what was there is gone.
