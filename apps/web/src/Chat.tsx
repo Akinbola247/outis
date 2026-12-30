@@ -3,7 +3,9 @@ import type { GatewayInfo, Receipt } from '@outis/core';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
 import { money, usd, type Engine, type Stage, type Turn } from './engine.ts';
-import { clock, Copy, Dot, Eye, Icon, useNow } from './ui.tsx';
+import type { Status } from './net.ts';
+import { Trip } from './Paths.tsx';
+import { Copy, Dot, Eye, Icon } from './ui.tsx';
 
 const STARTERS = [
   ['clause', 'Check a contract clause', 'What it commits you to', 'Here is a clause from a contract. Say in plain words what it commits us to, and what is unusual about it.\n\n'],
@@ -12,8 +14,8 @@ const STARTERS = [
 ] as const;
 const greeting = () => { const h = new Date().getHours(); return `Good ${h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, nobody.`; };
 
-export function Chat({ engine, chat, setChat, info, net, strip, onFund, onPrivacy }: { engine: Engine; chat: string | null; setChat: (id: string) => void; info?: GatewayInfo; net: { state: string; direct: boolean }; strip: ReactNode; onFund: () => void; onPrivacy: () => void }) {
-  const s = engine.state, open = s.chats.find((c) => c.id === chat), turns = open?.turns ?? [], [q, setQ] = useState(''), box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
+export function Chat({ engine, chat, draft, setChat, info, net, status, strip, onFund, onPrivacy }: { engine: Engine; chat: string | null; /** Typed on the first screen, before signing in. */ draft: string; setChat: (id: string) => void; info?: GatewayInfo; net: { state: string; direct: boolean }; status: Status; strip: ReactNode; onFund: () => void; onPrivacy: () => void }) {
+  const s = engine.state, open = s.chats.find((c) => c.id === chat), turns = open?.turns ?? [], [q, setQ] = useState(draft), box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
   const model = info?.models.find((m) => m.id === s.model) ?? info?.models[0], cap = model && BigInt(model.cap), holder = s.role === 'allowance', claiming = s.free?.step === 'claim';
   const enough = claiming || s.purses.some((p) => (cap ? BigInt(p.note.bal) >= cap : BigInt(p.note.bal) > 0n));
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [turns.length, turns.at(-1)?.a, s.asking?.chat]);
@@ -48,7 +50,7 @@ export function Chat({ engine, chat, setChat, info, net, strip, onFund, onPrivac
   return (
     <div className="thread">
       <div className="turns"><div>
-        {turns.map((t, i) => <TurnView key={i} t={t} stage={s.asking?.chat === chat && i === turns.length - 1 ? s.asking : null} net={net.state} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
+        {turns.map((t, i) => <TurnView key={i} t={t} stage={s.asking?.chat === chat && i === turns.length - 1 ? s.asking : null} status={status} test={(info?.provider ?? engine.config.provider) === 'test'} first={s.chats.length === 1 && i === 0} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
         <div ref={end} /></div>
       </div>
       <div className="dock">{strip}{composer}{small}</div>
@@ -56,38 +58,40 @@ export function Chat({ engine, chat, setChat, info, net, strip, onFund, onPrivac
   );
 }
 
-function TurnView({ t, stage, net, again }: { t: Turn; stage: { stage: Stage; since: number } | null; net: string; again?: () => void }) {
+function TurnView({ t, stage, status, test, first, again }: { t: Turn; stage: { stage: Stage; since: number } | null; status: Status; test: boolean; /** The very first answer opens its record by itself. */ first: boolean; again?: () => void }) {
   return (
     <article>
       <p className="question">{t.q}</p>
       {/* Pictures are dropped: loading one would go around the mixnet and tell its server that you are here. */}
       {t.a !== undefined && <div className="answer"><Markdown remarkPlugins={[gfm]} disallowedElements={['img']} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a> }}>{t.a}</Markdown></div>}
       {t.error && <p className="failed" role="alert">{t.error}</p>}
-      {t.a === undefined && !t.error && (stage ? <Working {...stage} net={net} /> : <p className="working">No answer arrived. Your balance is up to date.</p>)}
-      <div className="under">{t.receipt && <Slip r={t.receipt} />}{t.a !== undefined && <Copy text={t.a} label="Copy answer" />}{t.a === undefined && again && <button className="link" onClick={again}>Ask again</button>}</div>
+      {t.a === undefined && !t.error && (stage ? <Trip leg={stage.stage === 'connect' && status.state === 'ready' ? 'prepare' : stage.stage} since={stage.since} step={status.step} attempt={status.attempt} test={test} /> : <p className="working">No answer arrived. Your balance is up to date.</p>)}
+      <div className="under">{t.a !== undefined && <Copy text={t.a} label="Copy answer" />}{t.a === undefined && again && <button className="link" onClick={again}>Ask again</button>}</div>
+      {t.receipt && <Seen r={t.receipt} direct={status.route === 'direct'} open={first} />}
     </article>
   );
 }
-const SAY: Record<Stage, string> = { connect: 'Connecting to the mixnet. This usually takes 15 to 40 seconds, once per visit', credit: 'Adding your credit', prepare: 'Checking the machine and sealing your question', answer: 'Waiting for the answer', check: 'Checking the receipt' };
-function Working({ stage, since, net }: { stage: Stage; since: number; net: string }) {
-  const now = useNow();
-  return <p className="working" role="status"><Eye size={26} /><span>{stage === 'connect' && net === 'ready' ? 'Getting ready' : SAY[stage]}</span><time>{clock(now - since)}</time></p>;
-}
-
-/** The bill for one answer, checked in this browser before it is shown. */
-function Slip({ r }: { r: Receipt }) {
+/** Who handled one answer and what each of them got, from the request that really went out, and the bill. */
+function Seen({ r, direct, open }: { r: Receipt; direct: boolean; open: boolean }) {
+  const x = r.sent, hardware = r.signedBy === 'hardware';
   return (
-    <details className="slip">
-      <summary><span>Receipt</span><b>{usd(r.cost, true)}</b></summary>
-      <dl>
-        <dt>Held</dt><dd>{usd(r.held, true)}</dd>
-        <dt>Returned</dt><dd>{usd(r.refund, true)}</dd>
+    <details className="slip" open={open}>
+      <summary><Icon name="shield" /><span>Who saw this?</span><b>{usd(r.cost, true)}</b></summary>
+      <ul className="seen">
+        <li><b>{direct ? 'The network' : 'Nym mixnet'}</b><p>{direct ? 'Direct connection. Your address was visible.' : 'The first node saw your address and sealed packets. Nobody after it saw your address.'}</p></li>
+        <li><b>Outis</b><div>{x ? <><p>One payment proof and {x.bytes.toLocaleString()} bytes. No name, no account{direct ? '' : ', no address'}.</p>
+          <dl><dt>Proof number</dt><dd className="mono">{x.nullifier.slice(0, 18)}…</dd><dt>{x.readable ? 'Question, readable' : 'Question, sealed'}</dt><dd className="mono">{x.question.slice(0, 96)}{x.question.length > 96 && '…'}</dd></dl>
+          {x.readable && <p className="warn">Readable because this is the test model. A real model gets it sealed to its hardware.</p>}</> : <p>One payment proof and the request. No name, no account.</p>}</div></li>
+        <li><b>{hardware ? 'Sealed machine' : 'Test model'}</b><p>{hardware ? 'The question, inside attested hardware that signed this answer.' : 'The question, on our own server. No AI ran.'}</p></li>
+        <li><b>BNB Chain</b><p>Nothing. Spending stays off the chain.</p></li>
+      </ul>
+      <ul className="ticks"><li><Icon name="check" />Bill matches the price list and the tokens used</li><li><Icon name="check" />{usd(r.refund, true)} of the {usd(r.held, true)} held came back, signed</li><li><Icon name="check" />{hardware ? 'Answer signed by the machine that ran it' : 'Answer signed by our test server, which proves nothing about privacy'}</li></ul>
+      <details className="raw"><summary>Receipt</summary><dl>
         <dt>Tokens</dt><dd>{r.usage.prompt_tokens.toLocaleString()} in, {r.usage.completion_tokens.toLocaleString()} out</dd>
         <dt>Model</dt><dd>{r.model}</dd>
-        <dt>Signed by</dt><dd>{r.signedBy === 'hardware' ? 'The attested machine that ran it' : 'Test gateway. This proves nothing.'}</dd>
         <dt>Signer</dt><dd className="mono">{r.signer}</dd>
-        <dt>Answer hash</dt><dd className="mono">{r.responseHash}</dd>
-      </dl>
+        <dt>Request hash</dt><dd className="mono">{r.requestHash}</dd>
+        <dt>Answer hash</dt><dd className="mono">{r.responseHash}</dd></dl></details>
     </details>
   );
 }
