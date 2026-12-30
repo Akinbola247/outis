@@ -174,3 +174,13 @@ article .failed { margin-top: 24px; }
 .slip dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; padding: 12px 0 8px; margin-top: 8px; border-top: 1px dashed var(--line); }
 .slip dt { color: var(--muted); }
 .slip dd { text-align: right; overflow-wrap: anywhere; }
+
+/* On its way */
+.progress { display: grid; gap: 8px; margin-bottom: 10px !important; }
+.progress li { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 11px 16px; background: var(--tint); color: var(--on-tint); border-radius: 14px; font-size: .9375rem; }
+.progress li.bad { background: var(--bad-tint); color: var(--bad); }
+.progress p { flex: 1; } .progress small { font-size: .8125rem; } .progress span { font-variant-numeric: tabular-nums; }
+.progress a, .progress .link { white-space: nowrap; } .progress .link:hover { color: inherit; }
+.track { position: absolute; inset: auto 0 0 0; height: 3px; } .track i { display: block; height: 100%; background: var(--bronze); transition: width .6s; }
+.floating { width: min(720px, calc(100% - 48px)); margin: 16px auto 0; }
+.welcome + .floating { position: fixed; inset: auto 0 16px; margin: 0 auto; z-index: 1; box-shadow: var(--shadow); border-radius: 14px; } .welcome + .floating > * { margin: 0 !important; }
