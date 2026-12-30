@@ -67,3 +67,11 @@ An onchain deposit takes minutes, so there are two ways to start without one. Bo
 In both cases the gateway knows which note it signed first. It cannot recognise it later, because spending reveals only a nullifier.
 
 **Backup.** The wallet can store its secrets with the Google account, encrypted in the browser with a passphrase (PBKDF2, 600,000 rounds, AES-256-GCM). Signing in on another device gets the ciphertext back.
+
+## Shielded ZEC
+
+The wallet prepares its deposit as usual, but with the gateway as sender, and gets an order: an amount, a unified address and a memo. The gateway watches with a viewing key. After enough confirmations it makes the deposit from its own dollars. The deposit carries the customer's owner hash, so only the customer can withdraw it. The gateway also sends a little BNB for that withdrawal.
+
+- A payment whose memos name two orders is credited to neither, because the wallet reports one total per transaction.
+- Short or late payments count at the current price, and a top-up completes them.
+- The price is the middle of at least three exchanges that agree within 2%.
