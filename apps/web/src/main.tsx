@@ -3,7 +3,7 @@ import './styles.css';
 import { Buffer } from 'buffer';
 import { createRoot } from 'react-dom/client';
 import { handOver, onAnswer, readAnswer } from './google.ts';
-import { Welcome, type Begin } from './Welcome.tsx';
+import { TEST_MODEL, Welcome, type Begin } from './Welcome.tsx';
 
 const NONE = { free: '0', open: false, google: null, card: null };
 globalThis.Buffer ??= Buffer as never; // the Privacy Pools SDK expects it
@@ -20,12 +20,15 @@ else try {
   const link = location.hash.match(/^#allowance=([\w-]+)$/)?.[1];
   const invite = link ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(link.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)))) : undefined;
   // The wallet is large. Someone new sees the first screen at once, and what they click there is remembered until it has loaded.
-  let first: Begin | undefined;
-  const early = () => root.render(<Welcome offer={config.credit ?? NONE} testnet={config.chainId === 97} net={{ state: 'connecting', direct: false }} busy={!!first} onBegin={(b) => { first = b; early(); }} />);
+  let first: Begin | undefined, open: (() => void) | undefined;
+  // The same line App shows, so nothing moves when it takes over.
+  const early = () => root.render(<>{config.provider === 'test' && <p className="strip">{TEST_MODEL}</p>}<Welcome offer={config.credit ?? NONE} testnet={config.chainId === 97} test={config.provider === 'test'} proof={config.proof} explorer={config.explorer} net={{ state: 'connecting', direct: false }} busy={!!first} onBegin={(b) => { first = b; (open ?? early)(); }} /></>);
   if (!invite && !answer && localStorage.getItem(`outis/${config.vault}/purse`) === null) early();
   const [{ App }, { Engine }] = await Promise.all([import('./App.tsx'), import('./engine.ts')]);
   const engine = new Engine(config, invite);
   if (answer) engine.credits.answer(answer);
   onAnswer(engine.credits.answer);
-  root.render(<App engine={engine} first={first} />);
+  // A click can still land on the first screen after this and before the browser has drawn the app. It must not bring that screen back.
+  open = () => root.render(<App engine={engine} first={first} />);
+  open();
 } catch (e) { message('Outis could not start', e instanceof Error ? e.message : String(e)); }
