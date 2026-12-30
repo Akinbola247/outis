@@ -29,7 +29,7 @@ Both are optional. Each appears in the app as soon as its setting is on the serv
 fly secrets set GOOGLE_CLIENT_ID=... STRIPE_SECRET_KEY=... --app your-app
 ```
 
-`PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day.
+`PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day. The test server gives 400 a day because its test model costs nothing. Lower that before you set `NEARAI_API_KEY`: credit given out earlier can still be spent.
 
 **Practice runs.** On testnet, `PRACTICE_PER_DAY` lets that many people a day try Privacy Pools with test BNB from the operator, about 0.002 each. It stops while the operator still has 0.012, which it needs to cancel dishonest exits.
 
