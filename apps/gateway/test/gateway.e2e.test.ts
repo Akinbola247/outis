@@ -80,3 +80,12 @@ const exit = async (n: Note, owner: bigint) => {
 };
 const isOpen = async (nf: bigint) => (await chain.pub.readContract({ address: vault, abi: vaultAbi, functionName: 'exits', args: [nf] }))[2] !== 0n;
 const until = async (f: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+
+test('asks, pays the exact price and gets a checked receipt', async () => {
+  const p = purse((await fund()).note), m = await client.model(MODEL);
+  const a = await ask(p, 'hello'), b = await ask(p, 'hello again');
+  expect(a.receipt.signedBy).toBe('test');
+  expect(BigInt(a.receipt.cost)).toBe(costOf(m.price, a.receipt.usage));
+  expect(p.n.bal).toBe(10n * U - BigInt(a.receipt.cost) - BigInt(b.receipt.cost));
+  expect(p.n.index).toBe(2);
+}, 60_000);
