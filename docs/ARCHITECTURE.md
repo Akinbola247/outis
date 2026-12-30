@@ -35,3 +35,7 @@ The operator signs `C` without learning what is in it. To spend, the wallet prov
 | exit | The holder also has the deposit's owner secret | 6,856 |
 
 Every signature covers a hash of the chain ID and the vault address, so notes cannot be replayed elsewhere.
+
+## Allowances
+
+A split gives the child note its own seed. The link carries that seed, so its holder can spend. The parent created the seed and can therefore follow the child's nullifiers and see totals. It never sees questions. Taking an Allowance back moves the balance to a seed its holder never had. Only the original depositor has the owner secret, so an Allowance cannot be withdrawn.
