@@ -1,0 +1,79 @@
+{
+  "at": "2026-12-30T13:44:55.521Z",
+  "network": "bsc-testnet",
+  "vault": "0xf529ecc6aad5093c190b3520d0b1947601126fe2",
+  "viaPool": true,
+  "viaNym": false,
+  "provider": "test",
+  "steps": [
+    {
+      "step": "Deposited BNB into Privacy Pools",
+      "tx": "0xfe691a30943866f3810bbdb5dbf07a4443e7c4653c9f71fe79037a855f22d3a3",
+      "seconds": 21.5
+    },
+    {
+      "step": "Pool deposit approved",
+      "detail": "0.01 BNB",
+      "seconds": 26.6
+    },
+    {
+      "step": "Withdrew privately to a fresh address",
+      "tx": "0x15ce08def4721428e74684f08c8d9936794fa9938d90a9313b21e4a99d94414e",
+      "detail": "0.00987295 BNB, fee 0.0001155",
+      "seconds": 43.2
+    },
+    {
+      "step": "Funded the Purse from BNB",
+      "tx": "0xc7b682b4c595fc8c5b1c32edd2912d173fb08c711872e576467942ec987644b0",
+      "detail": "$10.00",
+      "seconds": 48.8
+    },
+    {
+      "step": "Purse signed by the gateway",
+      "detail": "provider: test",
+      "seconds": 49.6
+    },
+    {
+      "step": "Split off an Allowance",
+      "detail": "$4.00",
+      "seconds": 51.2
+    },
+    {
+      "step": "Asked as nobody",
+      "detail": "\"This is a test answer. No AI model ran. You wrote 54 characters.\" cost $0.000012, signed by test",
+      "seconds": 52.7
+    },
+    {
+      "step": "Asked as nobody",
+      "detail": "\"This is a test answer. No AI model ran. You wrote 33 characters.\" cost $0.000012, signed by test",
+      "seconds": 54.4
+    },
+    {
+      "step": "Purse checked the Allowance",
+      "detail": "2 calls, $0.000024 spent",
+      "seconds": 54.9
+    },
+    {
+      "step": "Tried to cash out an already spent balance",
+      "tx": "0xf082f58e1c48640cb966feac7758ea518b15a551c7b9ae469ddc629c4c30aeed",
+      "seconds": 61.7
+    },
+    {
+      "step": "The gateway cancelled it",
+      "tx": "0xf90420354c5535d61e70f8c46a0a9df3548d9a801279d899ddf860fa7151f110",
+      "seconds": 64.7
+    },
+    {
+      "step": "Started walking away with the rest",
+      "tx": "0x2facafedf7a70a9682bdb4ffdf71a401aa9faf20d4255249af4402f5d078cc06",
+      "detail": "$6",
+      "seconds": 69.8
+    },
+    {
+      "step": "Walked away with the exact remainder",
+      "tx": "0x93f03ea2ba21d0cc18bf8f609f4f5a3b5bff182a2c4c42b524d047c1164f6de6",
+      "detail": "$6",
+      "seconds": 674.2
+    }
+  ]
+}
