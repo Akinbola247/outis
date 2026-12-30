@@ -9,3 +9,5 @@
 **It is only as anonymous as its crowd.** With few users, timing gives things away: a deposit and a first question a minute apart probably belong together. Waiting helps, and so does using the standard amounts. The first $10 Purse of the day is not very anonymous.
 
 **Starting fast costs some of that crowd.** If you sign in with Google or pay by card and ask a question a few seconds later, someone watching our server live could guess the two belong together. The server records only the day. To be harder to match, add funds first and ask later.
+
+**We suggest the way out of the mixnet.** Our server lists Nym exits that work, and the wallet tries those first. An exit sees that somebody reached Outis, never who. That is no more than we see ourselves, but you are trusting our list to be honest.
