@@ -22,7 +22,8 @@ export const direct = import.meta.env.VITE_DIRECT === '1';
 
 const inTime = <T>(p: Promise<T>, ms: number, why: string): Promise<T> => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(why)), ms))]);
 
-let failures = 0, exits: string[] = [], first = '';
+/** `line` counts connections, so that what is still timing out on a dead one is not held against its replacement. */
+let failures = 0, line = 0, exits: string[] = [], first = '';
 /** `test` is the first request of every connection. It should go to our gateway, because the first request to a host is the slow one. */
 export function connectWith(o: { exits: string[]; test: string }) { ({ exits, test: first } = o); }
 
@@ -35,7 +36,7 @@ export function connect(): Promise<typeof fetch> {
     try {
       const [{ mixFetch }, { race }] = await Promise.all([import('@nymproject/mix-fetch'), import('./tunnel.ts')]);
       await race(exits, first, (step, attempt) => { if (attempt >= (status.attempt ?? 1)) setStatus({ state: 'connecting', route: 'mixnet', step, attempt }); });
-      failures = 0;
+      failures = 0; line++;
       setStatus({ state: 'ready', route: 'mixnet', took: Date.now() - start });
       return mixFetch as unknown as typeof fetch;
     } catch (e) {
@@ -46,8 +47,8 @@ export function connect(): Promise<typeof fetch> {
   })());
 }
 /** An exit can also die later. After three lost requests in a row, the next request goes through a new one. */
-function lost() {
-  if (direct || ++failures < 3 || status.state !== 'ready') return;
+function lost(on: number) {
+  if (direct || on !== line || status.state !== 'ready' || ++failures < 3) return;
   failures = 0;
   setStatus({ state: 'connecting', route: 'mixnet' });
   outside = undefined; // race() stops the dead tunnel
@@ -66,12 +67,15 @@ export const routed: typeof fetch = async (input, init) => {
   const start = performance.now();
   try {
     // Mixnet requests get lost now and then. Reading twice is harmless; anything else is retried by its own caller, if at all.
-    const outisGateway = flow.what === 'Outis gateway', patience = ['Question', 'Privacy Pools relayer'].includes(flow.what) ? 120_000 : method === 'GET' || flow.what === 'Free credit' ? 15_000 : 45_000, tries = method === 'GET' && !file && !outisGateway ? 3 : 1; // the gateway client has its own retries
+    const outisGateway = flow.what === 'Outis gateway', chainRead = flow.what === 'BNB Chain' && typeof init?.body === 'string' && !init.body.includes('eth_sendRawTransaction');
+    const patience = ['Question', 'Privacy Pools relayer'].includes(flow.what) ? 120_000 : chainRead ? 30_000 : method === 'GET' || flow.what === 'Free credit' ? 15_000 : 45_000, tries = file || outisGateway ? 1 : method === 'GET' ? 3 : chainRead ? 2 : 1; // the gateway client has its own retries
     let r: Response;
     for (let i = 1; ; i++) {
-      try { const send = file ? native : await connect(); r = await inTime(send(input as RequestInfo, init), file ? 300_000 : patience, 'No answer came back through the mixnet.'); if (!file) failures = 0; break; } catch (e) { if (!file) lost(); if (i >= tries) throw e; }
+      const send = file ? native : await connect(), on = line;
+      try { r = await inTime(send(input as RequestInfo, init), file ? 300_000 : patience, 'No answer came back through the mixnet.'); if (!file && on === line) failures = 0; break; } catch (e) { if (!file) lost(on); if (i >= tries) throw e; }
     }
-    flow.ok = r.status < 500; flow.bytes = Number(r.headers.get('content-length') ?? 0) || undefined;
+    flow.ok = r.status < 500 || r.status === 501; // the pool's service says 501 for lists that the SDK then reads from the chain
+    flow.bytes = Number(r.headers.get('content-length') ?? 0) || undefined;
     return r;
   } catch (e) { flow.ok = false; throw e; } finally { flow.ms = Math.round(performance.now() - start); changed(); }
 };
