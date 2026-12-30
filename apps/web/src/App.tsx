@@ -1,0 +1,75 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { GatewayInfo } from '@outis/core';
+import { Account, LogOut } from './Account.tsx';
+import { Chat } from './Chat.tsx';
+import { short, usd, type Chat as Chats, type Engine } from './engine.ts';
+import { Fund, type Way } from './Fund.tsx';
+import { connect, network } from './net.ts';
+import { Balance, Privacy, Restore, Team } from './pages.tsx';
+import { Progress } from './Progress.tsx';
+import { Dialog, Eye, Google, Icon } from './ui.tsx';
+import { Welcome, type Begin } from './Welcome.tsx';
+
+type View = 'chat' | 'team' | 'balance' | 'privacy';
+/** Conversations by age, newest first. */
+function byAge(chats: Chats[]) {
+  const today = new Date().setHours(0, 0, 0, 0), name = (at: number) => (at >= today ? 'Today' : at >= today - 6 * 86_400_000 ? 'This week' : 'Earlier');
+  return Object.entries(Object.groupBy([...chats].sort((a, b) => b.at - a.at), (c) => name(c.at))) as [string, Chats[]][];
+}
+/** `first` is what someone clicked on the first screen while the wallet was still loading. */
+export function App({ engine, first }: { engine: Engine; first?: Begin }) {
+  const s = useSyncExternalStore(engine.subscribe, engine.get), net = useSyncExternalStore(network.subscribe, network.get), direct = net.status.route === 'direct';
+  const [view, setView] = useState<View>('chat'), [chat, setChat] = useState<string | null>(null), [menu, setMenu] = useState(false), [fund, setFund] = useState<Way | true | null>(null);
+  const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false);
+  const start = () => {
+    setProblem('');
+    connect().then(() => engine.client.info()).then((i) => { setInfo(i); void engine.runFunding(); void engine.credits.run(); void engine.credits.watch(); return engine.sync(); }).catch((e) => setProblem(short(e)));
+  };
+  useEffect(start, [engine]);
+  const begin = (b: Begin) => {
+    if (b === 'google') engine.credits.signIn();
+    else if (b === 'free') engine.credits.start();
+    else if (b === 'card') setFund('card');
+    else if (b === 'crypto') setFund(engine.config.pool ? 'pool' : 'straight');
+    else b.text().then((t) => { engine.restore(t, 'file'); location.reload(); }).catch((e) => engine.update((x) => { x.notice = e instanceof SyntaxError ? 'That is not an Outis backup file.' : short(e); }));
+  };
+  useEffect(() => { if (first) begin(first); }, []);
+  useEffect(() => { const t = setTimeout(() => void engine.warm(), 4000); return () => clearTimeout(t); }, [engine]);
+  const holder = s.role === 'allowance', status = { state: net.status.state, direct };
+  const isNew = !holder && !s.purses.length && !s.chats.length && !s.funding && !s.exits.length && !s.cards.some((c) => c.since) && s.free?.step !== 'claim' && !s.offered;
+  const go = (v: View, c: string | null = null) => { setView(v); setChat(c); setMenu(false); };
+  const dialogs = <>
+    <Dialog open={fund !== null} title={s.funding ? `Adding ${usd(s.funding.amount)}` : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
+    <Dialog open={!!s.offered?.backup} title="Welcome back" onClose={() => engine.update((x) => { x.offered = undefined; })}><Restore engine={engine} /></Dialog>
+    <Dialog open={leaving} title="Log out" onClose={() => setLeaving(false)}><LogOut engine={engine} /></Dialog></>;
+  const strip = <><Progress engine={engine} net={net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
+  // Known from the settings file, so nobody types a secret before seeing it.
+  const warning = (info?.provider ?? engine.config.provider) === 'test' && <p className="strip">Test model: answers are made up and prompts are not private. Don’t type anything secret.</p>;
+  if (isNew) return <>{warning}<Welcome offer={engine.credits.offer} testnet={engine.config.chainId === 97} net={status} onBegin={begin} />{(s.free || s.notice || problem) && <div className="floating">{strip}</div>}{dialogs}</>;
+  const item = (v: View, icon: 'team' | 'shield', name: string, extra?: string) => <button className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={icon} />{name}{extra && <span>{extra}</span>}</button>;
+  return (
+    <div className={`app${menu ? ' menu' : ''}`}>
+      <aside aria-label="Sidebar">
+        <header className="brand"><Eye /><span>Outis</span>{engine.config.chainId === 97 && <em>Testnet</em>}</header>
+        <button className="new" onClick={() => go('chat')}><Icon name="plus" />New chat</button>
+        <nav>{!holder && item('team', 'team', 'Team', s.allowances.filter((a) => !a.takenBack).length ? String(s.allowances.filter((a) => !a.takenBack).length) : undefined)}{item('privacy', 'shield', 'Privacy')}</nav>
+        <div className="chats">{byAge(s.chats).map(([age, list]) => <section key={age}><h2>{age}</h2><ul>{list.map((c) => <li key={c.id} className={view === 'chat' && chat === c.id ? 'on' : ''}><button onClick={() => go('chat', c.id)}>{c.title}</button>
+          <button className="remove" aria-label={`Delete ${c.title}`} disabled={s.asking?.chat === c.id} onClick={() => { engine.deleteChat(c.id); if (chat === c.id) setChat(null); }}><Icon name="close" /></button></li>)}</ul></section>)}
+          {!s.chats.length && <p className="note">Your chats will appear here. They stay in this browser, and we have no copy.</p>}</div>
+        {engine.credits.offer.google && !holder && !s.google && s.free?.step !== 'google' && !s.free?.token && <div className="keep"><p><b>You’re not signed in</b>Sign in to save your balance and use it on other devices.</p><button className="google" onClick={() => engine.credits.signIn()}><Google />Continue with Google</button></div>}
+        <footer>{holder ? <div className="purse"><span>{s.name || 'Your Allowance'}</span><b>{usd(engine.balance)}</b></div>
+          : <><button className={`purse${view === 'balance' ? ' on' : ''}`} onClick={() => go('balance')}><span>Balance{engine.needsBackup && <small>Back it up</small>}</span><b>{usd(engine.balance)}</b></button><button onClick={() => setFund(true)}>{s.funding ? 'Funding…' : 'Add funds'}</button></>}
+          <Account engine={engine} onBalance={() => go('balance')} onLogOut={() => { setMenu(false); setLeaving(true); }} /></footer>
+      </aside>
+      <button className="shade" aria-label="Close menu" onClick={() => setMenu(false)} />
+      <main>
+        <header className="bar"><button className="icon-only" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button><Eye size={30} /><b>{usd(engine.balance)}</b></header>
+        {warning}
+        {view === 'chat' ? <Chat engine={engine} chat={chat} setChat={(c) => go('chat', c)} info={info} net={status} strip={strip} onFund={() => setFund(true)} onPrivacy={() => go('privacy')} />
+          : <>{(s.funding || problem) && <div className="floating">{strip}</div>}{view === 'team' ? <Team engine={engine} hold={info?.models.map((m) => BigInt(m.cap)).reduce((a, b) => (a < b ? a : b))} /> : view === 'balance' ? <Balance engine={engine} onFund={() => setFund(true)} />
+            : <Privacy engine={engine} flows={net.flows} detail={net.status.detail} direct={direct} />}</>}
+      </main>
+      {dialogs}
+    </div>
+  );
+}
