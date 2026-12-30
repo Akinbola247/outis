@@ -11,13 +11,14 @@ import { createApp, settleInterrupted } from './app.ts';
 import { VaultChain } from './chain.ts';
 import { CreditDesk, type CreditSettings } from './credit.ts';
 import { Store } from './db.ts';
+import { PracticeDesk } from './practice.ts';
 import type { Provider } from './providers.ts';
 import { ZecDesk, type ZecWallet } from './zcash.ts';
 
 export interface ZecSettings { network: 'main' | 'test'; wallet: ZecWallet; price: () => Promise<bigint>; confirmations: number; pollMs: number; spreadBps?: bigint }
 export interface Settings {
   port: number; host?: string; database: string; rpcUrl: string; chainId: number; vault: Address; funder: Address | null; fromBlock: bigint;
-  operatorKey: Hex; noteSigningKey: string; provider: Provider; scanMs: number; logRange?: bigint; zcash: ZecSettings | null; credit?: Omit<CreditSettings, 'secret' | 'log'>; pool?: Record<string, string>; web?: string; /** Written by scripts/nym/exits.ts. */ exitsFile?: string; log?: (m: string) => void;
+  operatorKey: Hex; noteSigningKey: string; provider: Provider; scanMs: number; logRange?: bigint; zcash: ZecSettings | null; credit?: Omit<CreditSettings, 'secret' | 'log'>; /** Test BNB for practice deposits, at most this often a day. */ practicePerDay?: number; pool?: Record<string, string>; web?: string; /** Written by scripts/nym/exits.ts. */ exitsFile?: string; log?: (m: string) => void;
 }
 export async function startGateway(s: Settings) {
   const log = s.log ?? ((m) => console.log(m));
@@ -36,16 +37,18 @@ export async function startGateway(s: Settings) {
   const vault = new VaultChain(pub, createWalletClient({ chain, transport, account }), s.vault, store, s.fromBlock, log, s.logRange);
   await vault.scan();
   const credit = new CreditDesk(store, nodeArtifacts, (p) => wireSignature(signer.sign(domain, p)), { ...(s.credit ?? { free: 0n, freePerDay: 0, open: false, google: null, stripe: null }), secret: s.noteSigningKey, log });
+  if (s.practicePerDay && s.chainId === 56) throw new Error('Practice deposits are for testnet only.');
+  const practice = s.practicePerDay ? new PracticeDesk(store, vault, s.practicePerDay) : undefined;
   const info: GatewayInfo = {
     chainId, vault: s.vault, funder: s.funder, token, domain: domain.toString(), signer: { x: x.toString(), y: y.toString() },
-    operator, provider: s.provider.kind, testSigner: s.provider.testSigner, models, zcash: s.zcash?.network ?? null, credit: credit.info,
+    operator, provider: s.provider.kind, testSigner: s.provider.testSigner, models, zcash: s.zcash?.network ?? null, credit: credit.info, practice: !!practice,
   };
   const zec = s.zcash && new ZecDesk(store, vault, nodeArtifacts, s.zcash.wallet, await s.zcash.wallet.address(), { price: s.zcash.price, confirmations: s.zcash.confirmations, spreadBps: s.zcash.spreadBps ?? 100n, log });
-  const app = createApp({ store, chain: vault, provider: s.provider, signer, artifacts: nodeArtifacts, models, info, log, pool: s.pool, zec: zec ?? undefined, credit });
+  const app = createApp({ store, chain: vault, provider: s.provider, signer, artifacts: nodeArtifacts, models, info, log, pool: s.pool, zec: zec ?? undefined, credit, practice });
   if (s.web) {
     const web = s.web, exits = async (): Promise<{ address: string; node: unknown }[]> => { try { return JSON.parse(await readFile(s.exitsFile!, 'utf8')).filter((x: { node?: unknown }) => x.node); } catch { return []; } };
     // The same for every visitor, so the first screen can show what is on offer before the mixnet is up.
-    app.get('/config.json', async (c) => c.json({ ...JSON.parse(await readFile(join(web, 'config.json'), 'utf8')), credit: credit.info, provider: info.provider,
+    app.get('/config.json', async (c) => c.json({ ...JSON.parse(await readFile(join(web, 'config.json'), 'utf8')), credit: credit.info, provider: info.provider, practice: info.practice,
       exits: (await exits()).map((x) => x.address) }));
     // Their entries from Nym's directory, in the directory's own format.
     app.get('/nym/exits.json', async (c) => { const data = (await exits()).map((x) => x.node); return c.json({ pagination: { total: data.length, page: 0, size: data.length }, data }); });

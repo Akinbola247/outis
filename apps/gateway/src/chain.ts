@@ -54,6 +54,16 @@ export class VaultChain {
       await this.#mined('approve', await this.wallet.writeContract({ address: token, abi: erc20Abi, functionName: 'approve', args, account, chain: this.wallet.chain }));
     });
   }
+  /** Sends BNB to an address that has none, and keeps `reserve` for the operator's own work. False if there is not enough. */
+  giveBnb(to: Address, value: bigint, reserve: bigint): Promise<boolean> {
+    return this.#inTurn(async () => {
+      const [has, mine] = await Promise.all([to, this.wallet.account.address].map((address) => this.pub.getBalance({ address })));
+      if (has! > 0n) return true;
+      if (mine! < value + reserve) return false;
+      await this.#mined('practice', await this.wallet.sendTransaction({ to, value, account: this.wallet.account, chain: this.wallet.chain }));
+      return true;
+    });
+  }
   /** Enough BNB for one exit, for an address that has none. */
   giveGas(to: Address) {
     return this.#inTurn(async () => {

@@ -40,6 +40,7 @@ const g = await startGateway({
   logRange: BigInt(process.env.LOG_RANGE ?? 1000), zcash,
   credit: { free, freePerDay: Number(process.env.FREE_CREDITS_PER_DAY ?? 100), open,
     google: google ? { clientId: google, keys: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')) } : null, stripe: card ? stripe(card, need('PUBLIC_URL').replace(/\/$/, '')) : null },
+  practicePerDay: Number(process.env.PRACTICE_PER_DAY ?? 0),
   pool: pool && !pool.official ? { asp: pool.aspUrl, relayer: pool.relayerUrl } : undefined, web: existsSync(web) ? web.pathname : undefined, exitsFile: new URL('data/nym-exits.json', root).pathname,
 });
 console.log(`Outis gateway on port ${process.env.PORT ?? 8787}, ${network}, vault ${d.vault}, provider ${provider.kind}`);
