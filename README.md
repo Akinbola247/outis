@@ -15,3 +15,16 @@ Teams that handle other people's secrets, such as law firms, clinics and newsroo
 3. **Ask.** The question is encrypted to attested hardware and travels through the Nym mixnet. A zero-knowledge proof pays for it.
 4. **Check.** Your browser verifies the hardware's signature and recomputes the bill. The unused part comes back at once.
 5. **Walk away.** The contract pays out what is left of a crypto deposit, to any address, even if Outis disappears.
+
+## Why not just use ChatGPT or Claude?
+
+For most questions, do. Their models are stronger than the open ones Outis can run, and their apps do more. Outis is for the questions you are not allowed to paste there, or would rather not have on file under your name.
+
+| | A chatbot account | Outis |
+|---|---|---|
+| Who can read the question | The provider, under its policy | Nobody outside the attested machine that answers it |
+| What ties it to you | Name, email address, card, network address | Nothing. The payment is a proof and the network is a mixnet |
+| How you know | You trust the policy | Your browser checks the hardware's signature on every answer |
+| Team budgets | A seat per person, with admin access to usage | A link with a hard limit. The lead sees totals, never questions |
+| Agents | An API key that names your company | The same link, which can never spend more than its limit |
+| Leftover money | Credit with the provider | Crypto deposits can be withdrawn from the contract without us |
