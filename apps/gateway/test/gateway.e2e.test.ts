@@ -95,3 +95,11 @@ test('two questions at once are paid one after the other', async () => {
   await Promise.all([ask(p, 'one'), ask(p, 'two'), ask(p, 'three')]);
   expect(p.n.index).toBe(3);
 }, 60_000);
+
+test('a failed model costs nothing', async () => {
+  const p = purse((await fund()).note);
+  const e = await ask(p, '/fail').catch((x) => x);
+  expect(e).toBeInstanceOf(CallFailed);
+  expect([p.n.bal, p.n.index, e.charged]).toEqual([10n * U, 1, 0n]);
+  await ask(p, 'still works');
+}, 60_000);
