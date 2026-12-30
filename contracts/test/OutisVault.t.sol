@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {Test} from "forge-std/Test.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {OutisVault} from "../src/OutisVault.sol";
+import {TestUSD} from "../src/TestUSD.sol";
+import {BabyJub} from "../src/BabyJub.sol";
+import "../src/IVerifiers.sol";
+
+/// Accepts any proof whose first element is non-zero, so these tests cover the state machine alone.
+/// Real proofs are covered end to end in packages/core/test/vault.e2e.test.ts.
+contract FakeVerifier {
+    fallback(bytes calldata data) external returns (bytes memory) {
+        return abi.encode(abi.decode(data[4:36], (uint256)) != 0);
+    }
+}
+
+contract OutisVaultTest is Test {
+    OutisVault v;
+    TestUSD t;
+    address op = address(0x09);
+    address user = address(0xA1);
+    address out = address(0xB2);
+    Proof ok;
+    Proof bad;
+    uint64 constant U = 1e6;
+
+    function setUp() public {
+        vm.warp(1_800_000_000);
+        ok.a[0] = 1;
+        t = new TestUSD();
+        address f = address(new FakeVerifier());
+        v = new OutisVault(_config(f));
+        t.mint(user, 100_000e18);
+        vm.prank(user);
+        t.approve(address(v), type(uint256).max);
+    }
+
+    function _config(address f) internal view returns (OutisVault.Config memory c) {
+        c.token = IERC20(address(t));
+        c.scale = 1e12;
+        c.minDeposit = U;
+        c.maxDeposit = 1000 * U;
+        c.maxTotal = 5000 * U;
+        c.window = 1 hours;
+        c.life = 90 days;
+        c.operator = op;
+        c.signerX = 1;
+        c.signerY = 2;
+        c.issue = IIssueVerifier(f);
+        c.spend = ISpendVerifier(f);
+        c.split = ISplitVerifier(f);
+        c.exit = IExitVerifier(f);
+    }
+
+    function _deposit(uint64 amount, uint256 salt) internal returns (uint64) {
+        vm.prank(user);
+        return v.deposit(amount, 77, salt, 11, 12, ok);
+    }
+
+}
