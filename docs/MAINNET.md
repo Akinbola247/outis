@@ -48,3 +48,11 @@ pnpm e2e bsc-mainnet pool nym
 ```
 
 It spends about $10 plus fees, waits out the 24-hour exit window, and gives back what it did not use.
+
+## Keeping it running
+
+- **Stay online.** A dishonest exit can only be cancelled inside its window. If the gateway is down for 24 hours, someone can withdraw money they already spent. Alert on `/v1/health`.
+- **Keep BNB in the operator's address.** Cancelling an exit needs gas.
+- **Back up `data/gateway-bsc-mainnet-*.sqlite`.** It holds the evidence for cancelling dishonest exits.
+- **Changing the operator** takes two transactions: `offerOperator`, then `acceptOperator` from the new address. The note signing key cannot change; that needs a new vault.
+- **Revenue** can be collected with an expired deposit, 90 days plus three windows after it was made. NEAR AI is paid from your own credit until then.
