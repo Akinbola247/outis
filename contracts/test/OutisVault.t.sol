@@ -150,4 +150,19 @@ contract OutisVaultTest is Test {
         v.startExitKnown(d, U, 6, out, 98, 99, ok);
     }
 
+    function test_limits() public {
+        vm.startPrank(user);
+        vm.expectRevert(OutisVault.BadAmount.selector);
+        v.deposit(U - 1, 77, 1, 11, 12, ok);
+        vm.expectRevert(OutisVault.BadAmount.selector);
+        v.deposit(1001 * U, 77, 1, 11, 12, ok);
+        vm.expectRevert(OutisVault.BadProof.selector);
+        v.deposit(U, 77, 1, 11, 12, bad);
+        for (uint256 i; i < 5; ++i) v.deposit(1000 * U, 77, i, 11, 12, ok);
+        vm.expectRevert(OutisVault.CapReached.selector);
+        v.deposit(U, 77, 9, 11, 12, ok);
+        vm.expectRevert(OutisVault.CapReached.selector);
+        v.deposit(U, 77, 1, 11, 12, ok);
+    }
+
 }
