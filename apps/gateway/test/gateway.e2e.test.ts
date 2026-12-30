@@ -125,3 +125,18 @@ test('the same balance cannot pay twice, even at the same moment', async () => {
   expect(await (await go(q, 'a')).text()).toBe(paid[0]); // a retry gets the same answer, not a second charge
   expect((await go(other, 'a')).status).toBe(409);
 }, 60_000);
+
+test('rejects bad requests before running a model', async () => {
+  const { note } = await fund(), key = await client.key(), cap = BigInt((await client.model(MODEL)).cap);
+  const q = wireSpend((await proveSpend(prover, key, note, cap)).request), low = wireSpend((await proveSpend(prover, key, note, 1n)).request);
+  const go = async (b: object) => (await realFetch(`${URL_}/v1/call`, { method: 'POST', body: JSON.stringify(b) })).status;
+  const body = JSON.stringify({ model: MODEL, messages: [] });
+  expect(await go({ spend: low, headers: {}, body })).toBe(400);
+  expect(await go({ spend: { ...low, cmax: cap.toString() }, headers: {}, body })).toBe(400);
+  expect(await go({ spend: q, headers: {}, body: JSON.stringify({ model: 'x' }) })).toBe(400);
+  expect(await go({ spend: q, headers: {}, body: '{' })).toBe(400);
+  expect(await go({})).toBe(400);
+  expect((await realFetch(`${URL_}/v1/call`, { method: 'POST', body: 'x' })).status).toBe(400);
+  expect((await realFetch(`${URL_}/ai/v1/chat/completions`)).status).toBe(404);
+  expect((await client.sync(note)).state).toBe('ready');
+}, 60_000);
