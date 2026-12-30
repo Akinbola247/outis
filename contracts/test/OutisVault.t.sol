@@ -176,4 +176,25 @@ contract OutisVaultTest is Test {
     }
 
     /// The vault always holds enough to pay every open balance.
+    function testFuzz_solvent(uint64 a, uint64 b, uint64 x, bool challenge) public {
+        a = uint64(bound(a, U, 1000 * U));
+        b = uint64(bound(b, U, 1000 * U));
+        x = uint64(bound(x, 0, a));
+        uint64 d = _deposit(a, 1);
+        _deposit(b, 2);
+        v.startExit(d, x, 5, out, ok);
+        if (challenge) {
+            vm.prank(op);
+            v.challengeSpend(5, 2, 1, 0, 1, ok);
+        } else {
+            skip(1 hours);
+            v.finishExit(5);
+        }
+        assertEq(t.balanceOf(address(v)), v.totalHeld() * 1e12);
+        (uint64 left, uint64 pending,,) = v.deposits(d);
+        assertEq(left, challenge ? a : a - x);
+        assertEq(pending, 0);
+    }
+
+    /// Adding a refund in two steps equals adding it once.
 }
