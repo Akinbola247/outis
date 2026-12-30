@@ -44,7 +44,12 @@ function PayCard({ engine, amount, close }: { engine: Engine; amount: bigint; cl
 
 function FundProgress({ engine, f }: { engine: Engine; f: Funding }) {
   const [need, setNeed] = useState<bigint>(), steps = PLAN[f.via], at = steps.indexOf(f.step), address = engine.fundingAddress(f.salt), now = useNow(), extension = 'ethereum' in globalThis, { busy, error, run } = useAction(short);
-  useEffect(() => { if (f.step === 'send') engine.bnbNeeded(BigInt(f.amount), f.via === 'pool').then(setNeed).catch(() => {}); }, [f.step]);
+  useEffect(() => {
+    let open = f.step === 'send';
+    // Asks until there is a price: a lost answer must not leave this window waiting for good.
+    void (async () => { while (open) try { const v = await engine.bnbNeeded(BigInt(f.amount), f.via === 'pool'); if (open) setNeed(v); return; } catch { await new Promise((r) => setTimeout(r, 2000)); } })();
+    return () => { open = false; };
+  }, [f.step]);
   return (
     <>
       {f.step === 'send' && f.practice && <p>Sending test BNB to a new address in this browser. Nothing for you to do.</p>}
