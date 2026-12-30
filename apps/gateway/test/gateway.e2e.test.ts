@@ -140,3 +140,11 @@ test('rejects bad requests before running a model', async () => {
   expect((await realFetch(`${URL_}/ai/v1/chat/completions`)).status).toBe(404);
   expect((await client.sync(note)).state).toBe('ready');
 }, 60_000);
+
+test('a wallet that lost the answer finds its balance again', async () => {
+  const f = await fund(), p = purse(f.note);
+  await ask(p, 'one'); await ask(p, 'two');
+  const s = await client.sync(f.note);
+  expect(commitment(s.note)).toEqual(commitment(p.n));
+  expect([s.note.bal, s.calls]).toEqual([p.n.bal, 2]);
+}, 60_000);
