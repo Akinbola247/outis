@@ -105,3 +105,21 @@ test('full refund when the operator never answers a deposit', async () => {
   await send(user(), 'finishExit', [e.nullifier]);
   expect(await cash(to)).toBe(5n * U);
 }, 60_000);
+
+test('an Allowance can spend but not cash out, and the Purse can take it back unspent', async () => {
+  const f = await fund(100n * U), s = await proveSplit(prover, key, f.note, 20n * U);
+  const child = accept(key, s.child, signer.sign(key.domain, s.request.notes[0]));
+  const rest = accept(key, s.rest, signer.sign(key.domain, s.request.notes[1]));
+  const c = await call(child, 50_000n, 9_000n);
+  expect(c.next.bal).toBe(20n * U - 9_000n);
+  await expect(startExit(c.next, ownerSecret(child.seed, 1n), newPayee())).rejects.toThrow('BadProof');
+
+  const stale = await startExit(f.note, f.owner, newPayee());
+  await send(op(), 'challengeSplit', [stale.nullifier, s.request.notes.flatMap((p) => [p.x, p.y]), toSolidity(s.request.proof)]);
+  const a = newPayee(), b = newPayee();
+  const e1 = await startExit(rest, f.owner, a), e2 = await startExit(c.next, f.owner, b);
+  await chain.warp(HOUR);
+  await send(user(), 'finishExit', [e1.nullifier]);
+  await send(user(), 'finishExit', [e2.nullifier]);
+  expect([await cash(a), await cash(b)]).toEqual([80n * U, 20n * U - 9_000n]);
+}, 60_000);
