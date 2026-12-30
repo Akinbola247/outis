@@ -99,3 +99,15 @@ VITE_DIRECT=1 pnpm web                                                   # http:
 ```
 
 `VITE_DIRECT=1` skips the mixnet, which cannot reach localhost. The app says so on screen.
+
+## Check it
+
+```bash
+pnpm typecheck && forge test --root contracts
+pnpm --filter @outis/core test && pnpm --filter @outis/pool test
+pnpm --filter @outis/gateway test
+pnpm e2e:ui                      # clicks through the whole app in Chrome, on a private copy of testnet
+pnpm e2e bsc-testnet pool nym    # the whole product, live; saves every transaction hash to deployments/
+pnpm e2e:zec bsc-testnet         # the same, paid in real shielded testnet ZEC
+pnpm nym:report                  # measures what leaves the browser; writes docs/ROUTING.md
+```
