@@ -23,3 +23,5 @@
 **Splits stay inside a deposit, and exits name it.** Spending does not reveal which deposit paid. Withdrawing does: the contract has to know which deposit to pay from, so everyone sees how much of it was left.
 
 **Shielded ZEC needs brief trust.** Between your ZEC arriving and our deposit on BNB Chain, usually a few minutes, Outis holds your money. The gateway also knows that a certain deposit was paid in ZEC, though not by whom.
+
+**The operator can stall, but not steal a deposit.** It could refuse to answer or withhold a refund. You can then withdraw through the contract from your last good balance. It cannot take an unspent deposit before the deposit expires.
