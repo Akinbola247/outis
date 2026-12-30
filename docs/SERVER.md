@@ -30,3 +30,7 @@ fly secrets set GOOGLE_CLIENT_ID=... STRIPE_SECRET_KEY=... --app your-app
 ```
 
 `PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day.
+
+## Mixnet exits
+
+When `PUBLIC_URL` is an `https://` address, the server also tests Nym exits, one every half minute, and gives wallets a list of those that carried a request to it in under 14 seconds. Without the list wallets still connect, but have to find a working exit by trying.
