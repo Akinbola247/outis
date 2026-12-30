@@ -73,4 +73,11 @@ contract OutisVaultTest is Test {
         v.startExit(d, 4 * U, 5, out, ok);
     }
 
+    function test_sameNoteCannotOpenTwoExits() public {
+        uint64 d = _deposit(10 * U, 1);
+        v.startExit(d, 4 * U, 5, out, ok);
+        vm.expectRevert(OutisVault.ExitExists.selector);
+        v.startExit(d, 4 * U, 5, out, ok);
+    }
+
 }
