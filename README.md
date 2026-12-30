@@ -4,7 +4,7 @@
 
 **Try it: [outis-testnet.fly.dev](https://outis-testnet.fly.dev)**, on BSC testnet. Continue with Google, or start free with no account. The demo runs a labelled test model for now, so its answers are made up. Don't type anything secret.
 
-![The first screen: sign in on the left, and what a chatbot keeps next to what reaches Outis on the right](docs/walkthrough/welcome.png)
+![The landing page: Ask as nobody, next to a box that shows what a chatbot keeps and what reaches Outis](docs/walkthrough/welcome.png)
 
 Outis (“OO-tis”) is Greek for *nobody*. It is the name Odysseus gave the Cyclops.
 
@@ -20,7 +20,7 @@ Teams that handle other people's secrets, such as law firms, clinics and newsroo
 
 Nothing to install, no wallet and no faucet. The app ticks these off as you go.
 
-1. **Ask.** Press *Ask it as nobody* on the first screen. The first question waits for the mixnet, usually 30 to 90 seconds, and shows where it is. The answer comes with a record of what each party saw, taken from the request that was really sent.
+1. **Ask.** Press *Ask it as nobody* on the landing page. The first question waits for the mixnet, usually 30 to 90 seconds, and shows where it is. The answer comes with a record of what each party saw, taken from the request that was really sent.
 2. **Test it.** On *Privacy*, compare the address our server sees with and without the mixnet, then let the page try to leak around it. *Save as a report* keeps the results.
 3. **Fund it privately.** *Add funds*, then *Start a $1 practice run*. We supply the test BNB. It goes through Privacy Pools and comes out at a fresh address, in 5 to 10 minutes. Every transaction is linked.
 4. **Give an Allowance.** On *Team*, make a link and open it in a private window. You see what it spends, never what it asks.
