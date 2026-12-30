@@ -1,0 +1,10 @@
+// Cross-checks our small curve code against circomlibjs, the reference for these circuits.
+import { buildBabyjub, buildEddsa, buildPoseidon } from 'circomlibjs';
+import { beforeAll, expect, test } from 'vitest';
+import generators from '../../../circuits/generators.json' with { type: 'json' };
+import { addBalance, commit, derive, hash1, newSeed, NoteSigner, verifySignature } from '../src/index.ts';
+import { poseidon3 } from 'poseidon-lite';
+
+let b: any, ed: any, po: any;
+beforeAll(async () => { [b, ed, po] = await Promise.all([buildBabyjub(), buildEddsa(), buildPoseidon()]); }, 60_000);
+const n = { bal: 123456789n, did: (1n << 64n) - 5n, nk: derive(newSeed(), 'a'), r: derive(newSeed(), 'b') };
