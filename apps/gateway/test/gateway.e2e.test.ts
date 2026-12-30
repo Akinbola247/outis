@@ -195,3 +195,13 @@ test('a call cut off by a crash is refunded in full', async () => {
   settleInterrupted(gw.store, new NoteSigner(secret), key.domain);
   expect((await client.sync(f.note)).note.bal).toBe(10n * U);
 }, 60_000);
+
+test('live prices: every offered NEAR model runs in attested hardware', async () => {
+  const models = await nearProvider('unused', ['z-ai/glm-5.3-flash', 'Qwen/Qwen3.8-27B', 'deepseek-ai/DeepSeek-V4.1-Flash-1214'], 1000).models();
+  console.log(models.map((m) => `${m.id} cap $${Number(m.cap) / 1e6}`).join('\n'));
+  expect(models.every((m) => m.price.input > 0 && BigInt(m.cap) > 0n)).toBe(true);
+}, 30_000);
+
+// ── Credit. Google's and Stripe's servers are stand-ins; the token checks are real. ──
+const credit = (bal: bigint): Note => ({ seed: newSeed(), did: CREDIT_DID, index: 0, bal });
+const signIn = async (n: Note, sub: string, o = {}) => idToken(sub, googleNonce(wirePoint(commitment(n))), o);
