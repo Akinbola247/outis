@@ -28,3 +28,12 @@ For most questions, do. Their models are stronger than the open ones Outis can r
 | Team budgets | A seat per person, with admin access to usage | A link with a hard limit. The lead sees totals, never questions |
 | Agents | An API key that names your company | The same link, which can never spend more than its limit |
 | Leftover money | Credit with the provider | Crypto deposits can be withdrawn from the contract without us |
+
+## What it looks like
+
+| | |
+|---|---|
+| ![A question, its answer and an itemised receipt](docs/walkthrough/answer.png) **Ask.** Every answer comes with a receipt that your browser has checked. | ![The Team page with an Allowance link](docs/walkthrough/team.png) **Share a budget.** The lead sees totals, never questions. |
+| ![Ways to add funds, with their usual times](docs/walkthrough/funds.png) **Add funds.** Private routes run in the background. | ![The log out window offers to save the balance first](docs/walkthrough/logout.png) **Log out safely.** The balance lives in your browser, so Outis offers to save it first. |
+
+There is no account behind the Google button. Google confirms that you are one person, for the free credit, and can hold on to a backup that only your passphrase opens. Outis never asks for your name or email address.
