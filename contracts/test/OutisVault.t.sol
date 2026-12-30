@@ -59,4 +59,18 @@ contract OutisVaultTest is Test {
         return v.deposit(amount, 77, salt, 11, 12, ok);
     }
 
+    function test_exitPaysOnce() public {
+        uint64 d = _deposit(10 * U, 1);
+        v.startExit(d, 4 * U, 5, out, ok);
+        vm.expectRevert(OutisVault.TooEarly.selector);
+        v.finishExit(5);
+        skip(1 hours);
+        v.finishExit(5);
+        assertEq(t.balanceOf(out), 4e18);
+        vm.expectRevert(OutisVault.NoSuchExit.selector);
+        v.finishExit(5);
+        vm.expectRevert(OutisVault.NoteUsed.selector);
+        v.startExit(d, 4 * U, 5, out, ok);
+    }
+
 }
