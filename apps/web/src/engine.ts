@@ -41,6 +41,8 @@ const same = (a: Stored, b: Stored) => a.seed === b.seed && a.did === b.did;
 const pack = (n: Note): Stored => ({ ...n, did: String(n.did), bal: String(n.bal), sig: n.sig && { R8x: String(n.sig.R8x), R8y: String(n.sig.R8y), S: String(n.sig.S) } });
 export const unpack = (n: Stored): Note => ({ ...n, did: BigInt(n.did), bal: BigInt(n.bal), sig: n.sig && { R8x: BigInt(n.sig.R8x), R8y: BigInt(n.sig.R8y), S: BigInt(n.sig.S) } });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** For questions that are asked again and again anyway: a few lost answers in a row are not worth stopping for. */
+async function patiently<T>(ask: () => Promise<T>): Promise<T> { for (let i = 1; ; i++) try { return await ask(); } catch (e) { if (i === 5) throw e; await sleep(3000); } }
 const swapAbi = parseAbi(['function getAmountsIn(uint256,address[]) view returns (uint256[])', 'function WETH() view returns (address)']);
 const STEP = 10n ** 15n; // 0.001 BNB
 const roundDown = (v: bigint) => (v / STEP) * STEP;
@@ -145,7 +147,7 @@ export class Engine {
         // Out of test BNB: the same deposit goes on with BNB from anywhere else.
         this.update((s) => { if (s.funding) s.funding.practice = false; s.notice = short(e); });
       }
-      while (this.state.funding && (await balance('in')) < need) await sleep(3000);
+      while (this.state.funding && (await patiently(() => balance('in'))) < need) await sleep(3000);
       if (this.state.funding) this.#next(f.via === 'pool' ? 'pool' : 'deposit');
     } else if (f.step === 'pool') {
       const value = roundDown((await balance('in')) - gas * 4_000_000n); // round amounts are harder to match up
@@ -153,7 +155,7 @@ export class Engine {
       this.#next('approval', 'Into Privacy Pools', await (await this.#pool(f.salt, true)).deposit(value));
     } else if (f.step === 'approval') {
       const w = await this.#pool(f.salt, false); // no signer from here on, so nothing touches the funding address again
-      while (this.state.funding && (await w.ready()).length === 0) await sleep(5000);
+      while (this.state.funding && (await patiently(() => w.ready())).length === 0) await sleep(5000);
       if (this.state.funding) this.#next('withdraw');
     } else if (f.step === 'withdraw') {
       if ((await balance('out')) > 0n) return this.#next('deposit');
