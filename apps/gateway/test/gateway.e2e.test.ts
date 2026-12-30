@@ -354,3 +354,9 @@ test('a stalled view-only wallet is rebuilt, and one that can spend is left alon
   }
   rmSync(dir, { recursive: true });
 }, 20_000);
+
+test('finds the answer in the Zcash wallet output', () => {
+  expect(jsonIn('Launching sync...\n[info] ready\n{\n  "height": 5\n}\nbye\n')).toEqual({ height: 5 });
+  expect(jsonIn('[\n  { "encoded_address": "u1" }\n]\n')[0].encoded_address).toBe('u1');
+  expect(() => jsonIn('Error: no server')).toThrow('no server');
+});
