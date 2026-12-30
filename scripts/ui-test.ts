@@ -20,8 +20,9 @@ const anvil = spawn('anvil', ['--port', '18745', '--silent', '--fork-url', proce
 const rpc = async (method: string, params: unknown[] = []) => (await (await fetch(ANVIL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json() as any).result;
 for (let i = 0; !(await rpc('eth_chainId').catch(() => null)); i++) { if (i > 150) throw new Error('anvil did not start'); await new Promise((r) => setTimeout(r, 200)); }
 
-// An RPC server with two habits of public ones: it loses an answer now and then, and it can be a transaction behind.
-const faults = { lost: 0, behind: 0 }; let sent = 0;
+// An RPC server with three habits of public ones: it loses an answer now and then, it can be a transaction behind, and now and
+// then it names a wild gas price.
+const faults = { lost: 0, behind: 0, gas: 0 }; let sent = 0;
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
 const proxy = createServer((q, r) => {
   let b = ''; q.on('data', (x) => { b += x; }).on('end', async () => {
@@ -29,6 +30,7 @@ const proxy = createServer((q, r) => {
     const call = JSON.parse(b), a = await (await fetch(ANVIL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: b })).json() as any;
     if (call.method === 'eth_sendRawTransaction' && ++sent % 2 === 1) { faults.lost++; return void r.writeHead(502, cors).end('{}'); }
     if (call.method === 'eth_getTransactionCount' && Number(a.result) > 0 && faults.behind < 2) { faults.behind++; a.result = `0x${(Number(a.result) - 1).toString(16)}`; }
+    if (call.method === 'eth_gasPrice' && ++faults.gas % 5 === 0) a.result = `0x${(BigInt(a.result) * 20n).toString(16)}`;
     r.writeHead(200, cors).end(JSON.stringify(a));
   });
 }).listen(18746);
