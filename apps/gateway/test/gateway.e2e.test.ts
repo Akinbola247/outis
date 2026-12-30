@@ -219,3 +219,12 @@ test('a Google account gets one free credit, which buys answers but cannot be wi
   const rows = JSON.stringify(gw.store.db.prepare('SELECT * FROM credit_accounts').all());
   expect(rows).not.toContain('alice');
 }, 60_000);
+
+test('sign-ins that Google did not make for this note are refused', async () => {
+  const n = credit(U / 4n), other = await generateKeyPair('RS256');
+  const bad = [undefined, 'x', await signIn(credit(U / 4n), 'bob'), await signIn(n, 'bob', { aud: 'someone-else' }), await signIn(n, 'bob', { iss: 'https://evil.test' }), await signIn(n, 'bob', { exp: '-1m' }), await signIn(n, 'bob', { key: other.privateKey })];
+  for (const t of bad) await expect(client.freeCredit(n, t)).rejects.toMatchObject({ status: 401 });
+  const rich = credit(100n * U);
+  await expect(client.freeCredit(rich, await signIn(rich, 'bob'))).rejects.toThrow('not the free credit');
+  expect((await client.freeCredit(n, await signIn(n, 'bob'))).note).not.toBeNull(); // the account was not used up by the failed tries
+}, 60_000);
