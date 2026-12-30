@@ -111,4 +111,20 @@ contract OutisVaultTest is Test {
         v.challengeSpend(6, 2, 1, 0, 1, ok);
     }
 
+    function test_sweepKeepsOpenExits() public {
+        uint64 d = _deposit(10 * U, 1);
+        skip(90 days - 1);
+        v.startExit(d, 4 * U, 5, out, ok);
+        vm.startPrank(op);
+        vm.expectRevert(OutisVault.TooEarly.selector);
+        v.sweep(d);
+        skip(3 hours + 1);
+        v.sweep(d);
+        vm.stopPrank();
+        assertEq(t.balanceOf(op), 6e18);
+        v.finishExit(5);
+        assertEq(t.balanceOf(out), 4e18);
+        assertEq(v.totalHeld(), 0);
+    }
+
 }
