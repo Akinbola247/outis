@@ -211,3 +211,38 @@ meter::-moz-meter-bar { background: var(--bronze); }
 table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 th { text-align: left; font-weight: 600; } th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.direct { color: var(--bad); font-weight: 600; } td.mixnet { font-weight: 600; }
+
+/* Dialogs */
+dialog { width: min(500px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink); box-shadow: 0 24px 80px #0e111655; }
+dialog::backdrop { background: #0a0c0fa6; }
+dialog > div { padding: 24px; display: grid; gap: 20px; }
+dialog > div > .link { justify-self: start; }
+dialog header { display: flex; justify-content: space-between; align-items: center; } dialog header .icon-only { margin: -4px -8px -4px 0; }
+dialog h2 { font-size: 1.5rem; letter-spacing: -.03em; font-weight: 650; }
+legend, .field { font-weight: 600; font-size: .9375rem; }
+legend { margin-bottom: 8px; padding: 0; }
+.field { display: grid; gap: 6px; }
+.field input { font-weight: 400; width: 100%; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.choices label { display: grid; place-items: center; min-height: 56px; border: 1px solid var(--line); border-radius: 12px; font-size: 1.1875rem; font-weight: 600; cursor: pointer; background: var(--paper); }
+.choices input { position: absolute; opacity: 0; }
+.choices label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choices label:has(:focus-visible) { outline: 2px solid var(--bronze); outline-offset: 2px; }
+.option { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: .9375rem; }
+.option span { flex: 1; display: grid; grid-template-columns: 1fr auto; } .option b { font-weight: 600; } .option em { font-style: normal; color: var(--muted); }
+.option small { display: none; grid-column: 1 / -1; font-size: .875rem; color: var(--muted); margin-top: 4px; } .option:has(:checked) small { display: block; }
+.copy { display: flex; gap: 8px; margin-top: 10px; }
+.copy code { flex: 1; min-width: 0; max-height: 96px; overflow: auto; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; font-size: .8125rem; overflow-wrap: anywhere; }
+.send .note { margin-top: 10px; } .send .primary { margin-top: 12px; width: 100%; }
+.steps { display: grid; gap: 10px; }
+.steps li { padding-left: 26px; position: relative; color: var(--muted); }
+.steps li::before { content: ''; position: absolute; left: 2px; top: .45em; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.steps .past::before { background: var(--ink); border-color: var(--ink); }
+.steps .now { color: var(--ink); font-weight: 600; display: flex; justify-content: space-between; } .steps time { font-weight: 400; }
+.steps .now::before { border-color: var(--bronze); background: var(--bronze); animation: wait 1.4s ease-in-out infinite alternate; }
+.txs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .875rem; }
+.zec { display: flex; gap: 20px; align-items: flex-start; margin: 16px 0; }
+.zec > div:last-child { display: grid; gap: 10px; flex: 1; min-width: 0; }
+.qr { flex: none; width: 188px; }
+.qr svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.broken { padding: 15vh 24px; max-width: 600px; margin: auto; display: grid; gap: 16px; }
