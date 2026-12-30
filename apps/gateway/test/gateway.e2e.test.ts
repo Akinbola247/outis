@@ -228,3 +228,10 @@ test('sign-ins that Google did not make for this note are refused', async () => 
   await expect(client.freeCredit(rich, await signIn(rich, 'bob'))).rejects.toThrow('not the free credit');
   expect((await client.freeCredit(n, await signIn(n, 'bob'))).note).not.toBeNull(); // the account was not used up by the failed tries
 }, 60_000);
+
+test('free credit has a daily limit, even when many ask at once', async () => {
+  const r = await Promise.allSettled(Array.from({ length: 6 }, async (_, i) => { const n = credit(U / 4n); return client.freeCredit(n, await signIn(n, `crowd${i}`)); }));
+  const given = (gw.store.db.prepare('SELECT count(*) n FROM credit_accounts WHERE note IS NOT NULL').get() as any).n;
+  expect(given).toBe(5);
+  expect(r.some((x) => x.status === 'rejected' && /given out/.test(x.reason.message))).toBe(true);
+}, 60_000);
