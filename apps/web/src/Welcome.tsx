@@ -72,9 +72,9 @@ function Demo({ ask, open }: { ask?: (q: string) => void; open: boolean }) {
   }, [text]);
   return (
     <section className="demo" aria-label="What each side learns">
-      <svg className={`lid${awake || !text ? ' open' : ''}`} viewBox="0 0 360 190" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="13" strokeLinecap="round">
-        <circle cx="180" cy="80" r="27" fill="currentColor" stroke="none" /><path className="upper" d="M22 80C90 172 270 172 338 80" /><path d="M22 80C90 172 270 172 338 80" />
-        <g className="lashes"><path d="M180 150v30M100 136l-20 28M260 136l20 28" /></g></svg>
+      <svg className={`lid${awake || !text ? ' open' : ''}`} viewBox="0 0 360 202" aria-hidden="true" fill="currentColor">
+        <circle cx="180" cy="74" r="29" /><path className="upper" d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" /><path d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" />
+        <g className="lashes"><path d="M174 164h12l5 36h-22zM103 153l-10-6-23 30 18 11zM257 153l10-6 23 30-18 11z" /></g></svg>
       <label className="try">Type something you would never tell a chatbot
         <textarea value={text} rows={2} maxLength={220} onChange={(e) => { typed = e.target.value; setText(typed); }} spellCheck={false} /></label>
       <div className="records">

@@ -69,7 +69,7 @@ function PayZec({ engine, f }: { engine: Engine; f: Funding }) {
   return (
     <div className="send">
       <p>Send <b>{zec(missing)} {testnet ? 'TAZ (testnet ZEC)' : 'ZEC'}</b> from a shielded balance. {o.received === '0' ? `This price holds until ${new Date(o.expires * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : `${zec(BigInt(o.received))} already arrived.`}</p>
-      <div className="zec"><div className="qr" role="img" aria-label="Payment code for a Zcash wallet" dangerouslySetInnerHTML={{ __html: renderSVG(zecLink(o), { border: 1, blackColor: '#0E1116', whiteColor: '#ffffff' }) }} />
+      <div className="zec"><div className="qr" role="img" aria-label="Payment code for a Zcash wallet" dangerouslySetInnerHTML={{ __html: renderSVG(zecLink(o), { border: 1, blackColor: '#260B1C', whiteColor: '#ffffff' }) }} />
         <div><p>Scan it with a Zcash wallet. The code fills in the amount and the memo.</p><a className="button" href={zecLink(o)}>Open a wallet here</a><button onClick={() => void run(() => engine.payWithNoir())} disabled={busy}>{busy ? 'Check your wallet…' : 'Pay with Noir Wallet'}</button></div></div>
       <details><summary>Type it in yourself</summary><p className="note">Address</p><Copy text={o.address} /><p className="note">Memo. Without it we cannot tell that the payment is yours.</p><Copy text={o.memo} /></details>
       {testnet && <p className="note">Get free test ZEC from the <a href="https://zecfaucet.com" target="_blank" rel="noreferrer">Zcash faucet</a>, then shield it in your wallet.</p>}
