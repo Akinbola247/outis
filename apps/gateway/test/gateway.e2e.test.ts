@@ -315,3 +315,10 @@ test('a late ZEC payment counts at the new price and can be topped up', async ()
   pay([z.order.memo], 5_050_000n, { time: late });
   expect(await deposited(z.order.id)).toBe(true);
 }, 60_000);
+
+test('ZEC orders need a valid proof and money to back them', async () => {
+  const z = await orderZec();
+  await expect(client.orderZec({ ...z.q, salt: '2' })).rejects.toThrow('proof is not valid');
+  await expect(client.orderZec({ ...z.q, amount: '11000000' })).rejects.toThrow('already exists');
+  await expect(orderZec(500n * U)).rejects.toThrow('full right now');
+}, 60_000);
