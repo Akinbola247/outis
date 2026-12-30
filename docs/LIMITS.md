@@ -21,3 +21,5 @@
 **Logging out deletes this browser's copy.** The app offers to save the balance first. A Google backup holds the balance but not the conversations; a backup file holds both. Without either, what was there is gone.
 
 **Splits stay inside a deposit, and exits name it.** Spending does not reveal which deposit paid. Withdrawing does: the contract has to know which deposit to pay from, so everyone sees how much of it was left.
+
+**Shielded ZEC needs brief trust.** Between your ZEC arriving and our deposit on BNB Chain, usually a few minutes, Outis holds your money. The gateway also knows that a certain deposit was paid in ZEC, though not by whom.
