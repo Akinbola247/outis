@@ -37,3 +37,14 @@ For most questions, do. Their models are stronger than the open ones Outis can r
 | ![Ways to add funds, with their usual times](docs/walkthrough/funds.png) **Add funds.** Private routes run in the background. | ![The log out window offers to save the balance first](docs/walkthrough/logout.png) **Log out safely.** The balance lives in your browser, so Outis offers to save it first. |
 
 There is no account behind the Google button. Google confirms that you are one person, for the free credit, and can hold on to a backup that only your passphrase opens. Outis never asks for your name or email address.
+
+## Who learns what
+
+| | Your question | Your address | Who paid |
+|---|---|---|---|
+| Outis gateway | Encrypted | Nym exit only | Only that a valid balance was used |
+| AI provider | Decrypted inside attested hardware only | No | No |
+| Team lead | No | No | Total per Allowance |
+| Anyone reading BNB Chain | No | No | Deposits and withdrawals, not questions |
+
+What this does not protect against is in [docs/LIMITS.md](docs/LIMITS.md). Please read it before trusting Outis with anything that matters. The contracts are unaudited.
