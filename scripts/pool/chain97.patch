@@ -1,0 +1,22 @@
+diff --git a/packages/relayer/relayer/src/rate_provider/mock_sepolia/mock_sepolia_quote.ts b/packages/relayer/relayer/src/rate_provider/mock_sepolia/mock_sepolia_quote.ts
+--- a/packages/relayer/relayer/src/rate_provider/mock_sepolia/mock_sepolia_quote.ts
++++ b/packages/relayer/relayer/src/rate_provider/mock_sepolia/mock_sepolia_quote.ts
+@@ -16,6 +16,7 @@ const NATIVE_PRICE_USD: Record<number, bigint> = {
+     42161: 2100n,
+     8453: 2100n,
+     56: 800n,
++    97: 800n,
+     10: 2100n,
+ };
+ 
+diff --git a/packages/relayer/relayer/src/rate_provider/mock_sepolia/rate_provider_description.json b/packages/relayer/relayer/src/rate_provider/mock_sepolia/rate_provider_description.json
+--- a/packages/relayer/relayer/src/rate_provider/mock_sepolia/rate_provider_description.json
++++ b/packages/relayer/relayer/src/rate_provider/mock_sepolia/rate_provider_description.json
+@@ -8,6 +8,7 @@
+         { "chainType": "evm", "chainId": 42161, "assetId": "*" },
+         { "chainType": "evm", "chainId": 8453, "assetId": "*" },
+         { "chainType": "evm", "chainId": 56, "assetId": "*" },
++        { "chainType": "evm", "chainId": 97, "assetId": "*" },
+         { "chainType": "evm", "chainId": 10, "assetId": "*" }
+     ]
+ }
