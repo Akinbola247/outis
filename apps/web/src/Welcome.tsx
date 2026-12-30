@@ -1,37 +1,42 @@
-// The first screen: sign in on one side, and what Outis does to a question on the other. It shows before the wallet code
-// has loaded, so it must not import any of it.
-import { useEffect, useState } from 'react';
+// What a visitor sees first: the landing page, which lets people try Outis before it asks for anything, or the sign-in page.
+// Both show before the wallet code has loaded, so they must not import any of it.
+import { useEffect, useRef, useState } from 'react';
 import type { CreditInfo } from '@outis/core';
 import { usd } from './format.ts';
 import { Paths } from './Paths.tsx';
-import { Dot, Eye, Google, Icon } from './ui.tsx';
+import { openSignIn, Route, SignIn, useSigningIn } from './SignIn.tsx';
+import { Eye, Icon } from './ui.tsx';
 
 /** How someone chose to begin. `ask` is a question to send at once, a file is a backup to restore. */
 export type Begin = 'google' | 'free' | 'card' | 'crypto' | { ask: string } | File;
 export const TEST_MODEL = 'Test model: answers are made up and prompts are not private. Don’t type anything secret.';
-export function Welcome({ offer, testnet, test, proof, explorer, net, busy, onBegin }: { offer: CreditInfo; testnet: boolean; /** Answers come from the test model. */ test: boolean; proof?: { what: string; hash: string }[]; explorer: string; net: { state: string; direct: boolean }; busy?: boolean; onBegin: (b: Begin) => void }) {
-  const { free, open, google, card } = offer, quick = google || open;
+interface Front { offer: CreditInfo; testnet: boolean; /** Answers come from the test model. */ test: boolean; proof?: { what: string; hash: string }[]; explorer: string; net: { state: string; direct: boolean }; busy?: boolean; onBegin: (b: Begin) => void }
+export const Welcome = (p: Front) => useSigningIn() ? <SignIn {...p} /> : <Landing {...p} />;
+
+// Kept outside the component, because the page is drawn again when the wallet has loaded.
+let typed = 'Our client was fired after reporting the fraud. Can she still claim her bonus?';
+function Landing({ offer, testnet, test, proof, explorer, net, busy, onBegin }: Front) {
+  const { free, open, google } = offer, quick = google || open, how = useRef<HTMLElement>(null);
+  const [text, setText] = useState(typed), [awake, setAwake] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setAwake(false), 900); return () => clearTimeout(t); }, []);
   return (
     <main className="welcome">
-      <section className="signin">
-        <header className="brand"><Eye /><span>Outis</span>{testnet && <em>Testnet</em>}</header>
-        <div>
-          <h1>Ask as nobody.</h1>
-          <p className="lead">Private AI for the questions you can’t paste into a chatbot: client files, patient notes, unreleased code.</p>
-          <div className="ways" aria-busy={busy}>
-            {google && <button className="google" disabled={busy} onClick={() => onBegin('google')}><Google />Continue with Google</button>}
-            {open && <button className={google ? '' : 'primary'} disabled={busy} onClick={() => onBegin('free')}>Start free, no account</button>}
-            {!quick && card && <button className="primary" disabled={busy} onClick={() => onBegin('card')}>Pay by card</button>}
-            {!quick && <button className={card ? '' : 'primary'} disabled={busy} onClick={() => onBegin('crypto')}>Pay with crypto</button>}
+      <section className="hero">
+        <header><div className="brand"><Eye /><span>Outis</span>{testnet && <em>Testnet</em>}</div>
+          <nav><button className="plain" onClick={() => how.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>How it works</button><button onClick={openSignIn}>Sign in</button></nav></header>
+        <div className="stage">
+          <div className="pitch">
+            <svg className={`lid${awake || !text ? ' open' : ''}`} viewBox="0 0 360 202" aria-hidden="true" fill="currentColor">
+              <circle cx="180" cy="74" r="29" /><path className="upper" d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" /><path d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" />
+              <g className="lashes"><path d="M174 164h12l5 36h-22zM103 153l-10-6-23 30 18 11zM257 153l10-6 23 30-18 11z" /></g></svg>
+            <h1>Ask as nobody.</h1>
+            <p className="lead">Private AI for the questions you can’t paste into a chatbot: client files, patient notes, unreleased code.</p>
           </div>
-          <p className="note">{busy ? 'One moment, opening your wallet…' : <>{quick && BigInt(free) > 0n && `You start with ${usd(free)} of free credit. `}{google ? 'Google confirms that you are one person. We don’t ask it for your name or email address.' : 'No name, no email address, no card on file.'}</>}</p>
-          <p className="note others">{quick && <>{card && <><button className="link" onClick={() => onBegin('card')}>Pay by card</button></>}<button className="link" onClick={() => onBegin('crypto')}>Pay with crypto</button></>}
-            <label className="link">Open a backup file<input type="file" accept="application/json" onChange={(e) => { const f = e.target.files![0]; if (f) onBegin(f); e.target.value = ''; }} /></label></p>
+          <Demo text={text} onText={(t) => { typed = t; setText(t); }} ask={quick ? (q) => onBegin({ ask: q }) : undefined} open={open} busy={busy} />
         </div>
-        <footer><Dot {...net} />{net.direct ? 'Direct connection. Not private.' : net.state === 'ready' ? 'Connected through the Nym mixnet' : net.state === 'failed' ? 'The mixnet is not answering' : 'Connecting to the mixnet in the background'}</footer>
+        <footer><Route net={net} /></footer>
       </section>
-      <Demo ask={quick && !busy ? (q) => onBegin({ ask: q }) : undefined} open={open} />
-      <section className="how">
+      <section className="how" ref={how}>
         <h2>Your question and your money take different roads.</h2>
         <p className="lead">Nobody on either road can match the two. Pick a stop to see what it learns.</p>
         <Paths test={test} />
@@ -50,16 +55,17 @@ export function Welcome({ offer, testnet, test, proof, explorer, net, busy, onBe
         <p className="lead">A full run on {testnet ? 'BNB Chain’s test network' : 'BNB Chain'}, including an attempt to cheat. Look up any step.</p>
         <ol>{proof.map((x) => <li key={x.hash}><a href={`${explorer}/tx/${x.hash}`} target="_blank" rel="noreferrer"><span>{x.what}</span><code>{x.hash.slice(0, 10)}…</code><Icon name="out" /></a></li>)}</ol>
       </section>}
+      <section className="begin">
+        <h2>{quick && BigInt(free) > 0n ? `Your first ${usd(free)} is on us.` : 'Add a few dollars and ask.'}</h2>
+        <button className="primary" onClick={openSignIn}>Get started</button>
+      </section>
     </main>
   );
 }
 
-// Kept outside the component, because the page is drawn again when the wallet has loaded.
-let typed = 'Our client was fired after reporting the fraud. Can she still claim her bonus?';
-/** Seals whatever is typed with a throwaway key, to show what an outsider would hold. The eye shuts once there is something to see. */
-function Demo({ ask, open }: { ask?: (q: string) => void; open: boolean }) {
-  const [text, setText] = useState(typed), [sealed, setSealed] = useState(''), [awake, setAwake] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setAwake(false), 900); return () => clearTimeout(t); }, []);
+/** Seals whatever is typed with a throwaway key, to show what an outsider would hold. */
+function Demo({ text, onText, ask, open, busy }: { text: string; onText: (t: string) => void; /** Missing if there is no free credit to ask with. */ ask?: (q: string) => void; open: boolean; busy?: boolean }) {
+  const [sealed, setSealed] = useState('');
   useEffect(() => {
     let current = true;
     if (!text) return setSealed('');
@@ -72,17 +78,14 @@ function Demo({ ask, open }: { ask?: (q: string) => void; open: boolean }) {
   }, [text]);
   return (
     <section className="demo" aria-label="What each side learns">
-      <svg className={`lid${awake || !text ? ' open' : ''}`} viewBox="0 0 360 202" aria-hidden="true" fill="currentColor">
-        <circle cx="180" cy="74" r="29" /><path className="upper" d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" /><path d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" />
-        <g className="lashes"><path d="M174 164h12l5 36h-22zM103 153l-10-6-23 30 18 11zM257 153l10-6 23 30-18 11z" /></g></svg>
       <label className="try">Type something you would never tell a chatbot
-        <textarea value={text} rows={2} maxLength={220} onChange={(e) => { typed = e.target.value; setText(typed); }} spellCheck={false} /></label>
+        <textarea value={text} rows={2} maxLength={220} onChange={(e) => onText(e.target.value)} spellCheck={false} /></label>
       <div className="records">
         <figure><figcaption>What a chatbot keeps</figcaption><dl><dt>Name</dt><dd>Dana Reyes</dd><dt>Paid with</dt><dd>Card ending 4417</dd><dt>Asked</dt><dd>{text || 'Nothing yet'}</dd></dl></figure>
         <figure className="sealed"><figcaption>What reaches Outis</figcaption><dl><dt>Name</dt><dd>Nobody</dd><dt>Paid with</dt><dd>A valid proof</dd><dt>Asked</dt><dd className={sealed ? 'mono' : ''}>{sealed || 'Nothing yet'}</dd></dl></figure>
       </div>
-      <div className="demo-end"><button className="primary" disabled={!ask || !text.trim()} onClick={() => ask?.(text)}>Ask it as nobody</button>
-        <p className="note">{open ? 'Free, no account. ' : ''}The person above is made up. Nothing you type leaves this page until you press Ask.</p></div>
+      <div className="demo-end">{ask ? <button className="primary" disabled={busy || !text.trim()} onClick={() => ask(text)}>Ask it as nobody</button> : <button className="primary" onClick={openSignIn}>Get started</button>}
+        <p className="note">{busy ? 'One moment, opening your wallet…' : <>{open ? 'Free, no account. ' : ''}The person above is made up. Nothing you type leaves this page until you press Ask.</>}</p></div>
     </section>
   );
 }

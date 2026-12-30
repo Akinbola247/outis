@@ -51,6 +51,6 @@ export function LogOut({ engine }: { engine: Engine }) {
   if (engine.atRisk) return <><p>This deletes {engine.balance > 0n ? <b>{usd(engine.balance)}</b> : 'your wallet'}{n > 0 && ` and ${n === 1 ? 'your chat' : `your ${n} chats`}`} for good. Nobody can bring it back, and that includes us.</p>
     <div className="row"><button onClick={() => setLose(false)}>Go back</button><button className="destroy" disabled={busy} onClick={out}>Delete and log out</button></div><Failed>{error}</Failed></>;
   return <>
-    <p>{engine.balance === 0n ? 'There is no balance to lose here.' : s.saved?.how === 'google' && !filed ? 'Your balance is saved. To get it back, continue with Google and enter your passphrase.' : 'Your balance is in the backup file you downloaded. To get it back, open that file from the first screen. Anyone who has the file can spend it.'}</p>
+    <p>{engine.balance === 0n ? 'There is no balance to lose here.' : s.saved?.how === 'google' && !filed ? 'Your balance is saved. To get it back, continue with Google and enter your passphrase.' : 'Your balance is in the backup file you downloaded. To get it back, open that file from the sign-in page. Anyone who has the file can spend it.'}</p>
     {chats}{button}</>;
 }

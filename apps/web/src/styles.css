@@ -7,8 +7,8 @@
   --shadow: light-dark(0 8px 28px #3a10291a, 0 8px 28px #0007); --code: 'Spline Sans Mono Variable', ui-monospace, Menlo, monospace;
   font-family: 'Commissioner Variable', system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--bg);
 }
-/* Wine in both themes: the first screen and the proof at its end. */
-.signin, .demo, .proven {
+/* Wine in both themes: how the landing page opens and how it ends. */
+.hero, .proven, .begin {
   --bg: #3a1029; --paper: #4c1b38; --line: #74455f; --hover: #57223f; --ink: #edf4f5; --soft: #e0dfe4; --muted: #cbb4c1; --accent: #b7d5e6; --solid: #b7d5e6; --solid-hover: #d6eaf4; --on-solid: #2b0b1f;
   background: var(--bg); color: var(--ink);
 }
@@ -57,20 +57,27 @@ summary { cursor: pointer; }
 .mono { font-family: var(--code); font-size: .75rem; line-height: 1.5; }
 .splash { min-height: 100dvh; display: grid; place-items: center; } .splash .eye { animation: wait 1.4s ease-in-out infinite alternate; }
 
-/* First screen */
-.welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); }
-.signin { min-height: min(100dvh, 940px); padding: 28px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
-.strip + .welcome .signin { min-height: min(calc(100dvh - 38px), 940px); }
-.signin > div { margin: auto 0; padding: 40px 0; max-width: 460px; }
-.signin .brand em { margin-left: 6px; }
-.signin h1 { font-size: clamp(3.5rem, 7vw, 6.75rem); line-height: .86; letter-spacing: -.025em; }
-.signin .lead { margin: 34px 0 32px; font-size: 1.1875rem; }
-.signin footer { font-size: .875rem; color: var(--muted); }
-.ways { display: grid; gap: 10px; max-width: 380px; margin-bottom: 16px; }
+/* Landing page */
+.hero { min-height: min(100dvh, 940px); padding: 24px clamp(24px, 5vw, 72px); display: flex; flex-direction: column; }
+.strip + .welcome .hero { min-height: min(calc(100dvh - 38px), 940px); }
+.hero header, .hero nav { display: flex; align-items: center; gap: 8px; } .hero header { justify-content: space-between; } .hero nav button { font-weight: 600; padding-inline: 18px; white-space: nowrap; } .hero nav .plain { background: none; border-color: #0000; } .hero nav .plain:hover { background: var(--hover); }
+.hero .brand em, .door .brand em { margin-left: 6px; }
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(32px, 6vw, 96px); align-items: center; padding: 28px 0; }
+.pitch h1 { font-size: clamp(3.5rem, 7.6vw, 7.25rem); line-height: .86; letter-spacing: -.025em; margin-top: 40px; }
+.pitch .lead { margin-top: 32px; font-size: 1.1875rem; max-width: 460px; }
+.hero footer, .door footer { font-size: .875rem; color: var(--muted); }
+.demo { display: flex; flex-direction: column; gap: 24px; }
+.begin { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding: 0 clamp(24px, 5vw, 72px) 88px; } .begin h2 { font-size: clamp(1.625rem, 3vw, 2.25rem); letter-spacing: -.025em; line-height: 1.1; }
+.begin .primary, .begin .primary:hover { min-height: 52px; padding-inline: 28px; font-size: 1.0625rem; }
+
+/* Sign-in page */
+.door { min-height: 100dvh; padding: 24px clamp(20px, 5vw, 72px); } .strip + .door { min-height: calc(100dvh - 38px); }
+.door .brand { background: none; border: 0; padding: 0; } .door .brand:hover { background: none; }
+.door > div { width: 100%; max-width: 400px; margin: auto; padding: 48px 0; }
+.door h1 { font-size: clamp(2.5rem, 6vw, 3.25rem); line-height: 1; letter-spacing: -.025em; outline: 0; } .door .lead { margin: 14px 0 32px; }
+.ways { display: grid; gap: 10px; margin-bottom: 16px; }
 .ways button { min-height: 52px; font-weight: 600; font-size: 1.0625rem; }
-.others { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; }
-.demo { padding: 40px clamp(24px, 4vw, 60px); display: flex; flex-direction: column; justify-content: center; gap: 24px; }
-.demo > * { width: 100%; max-width: 600px; margin-inline: auto; }
+.others { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); font-size: .9375rem; } .others h2 { flex-basis: 100%; font-size: .9375rem; font-variation-settings: normal; }
 .lid { max-width: 340px; overflow: visible; color: var(--accent); }
 .lid .upper { transform-origin: 0 74px; transform: scaleY(1); transition: transform .5s cubic-bezier(.6, 0, .2, 1); }
 .lid circle { transform-origin: 180px 74px; transform: translateY(34px) scaleY(0); transition: transform .4s cubic-bezier(.6, 0, .2, 1); }
@@ -87,13 +94,13 @@ summary { cursor: pointer; }
 .records dd { margin: 0 0 8px; font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; }
 .records dd:last-child { margin: 0; height: 6.4em; overflow: hidden; mask: linear-gradient(#000 75%, #0000); }
 .records .mono { font-size: .8125rem; line-height: 1.5; }
-.facts { grid-column: 1 / -1; padding: 72px clamp(24px, 5vw, 72px) 80px; }
+.facts { padding: 72px clamp(24px, 5vw, 72px) 80px; }
 .facts h2 { font-size: clamp(1.625rem, 3vw, 2.25rem); letter-spacing: -.03em; line-height: 1.1; font-weight: 700; max-width: 18ch; }
 .facts dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; margin-top: 36px; }
 .facts dt { font-weight: 700; font-size: 1.125rem; } .facts dd { color: var(--soft); margin-top: 6px; max-width: 44ch; }
 
 .demo-end { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; } .demo-end .primary, .demo-end .primary:hover:not(:disabled) { min-height: 52px; padding-inline: 24px; font-size: 1.0625rem; } .demo-end .note { flex: 1 1 240px; }
-.how, .proven { grid-column: 1 / -1; padding: 88px clamp(24px, 5vw, 72px) 0; }
+.how, .proven { padding: 88px clamp(24px, 5vw, 72px) 0; }
 .how h2, .proven h2 { font-size: clamp(1.875rem, 3.8vw, 3rem); letter-spacing: -.025em; line-height: 1.05; font-weight: 700; max-width: 20ch; text-wrap: balance; }
 .how .lead, .proven .lead { margin: 14px 0 36px; }
 .proven { padding-block: 72px 88px; } .proven ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; }
@@ -136,7 +143,7 @@ aside button:hover:not(:disabled), aside li:hover, aside .on { background: var(-
 aside .new { display: flex; align-items: center; gap: 12px; padding-inline: 12px; background: var(--solid); color: var(--on-solid); font-weight: 600; margin-bottom: 6px; }
 aside .new:hover:not(:disabled) { background: var(--solid-hover); }
 nav { display: grid; gap: 2px; }
-nav button { display: flex; align-items: center; gap: 12px; padding-inline: 12px; }
+aside nav button { display: flex; align-items: center; gap: 12px; padding-inline: 12px; }
 nav span { margin-left: auto; color: var(--muted); font-size: .875rem; }
 .chats { flex: 1; overflow-y: auto; min-height: 0; }
 .chats .note { padding: 16px 12px; }
@@ -168,7 +175,6 @@ aside footer > .purse + button:not(.who) { border-color: var(--line); background
 #account { position: fixed; inset: auto auto 76px 12px; width: 260px; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); box-shadow: light-dark(0 16px 48px #3a102933, 0 16px 48px #000a); }
 #account button { display: flex; align-items: center; gap: 12px; width: 100%; padding-inline: 12px; } #account svg { width: 20px; }
 main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-main.welcome { display: grid; }
 .bar, .shade { display: none; }
 .strip { padding: 8px 24px; background: var(--tint); color: var(--on-tint); font-size: .875rem; text-align: center; }
 .strip.bad { background: var(--bad-tint); color: var(--bad); border-radius: 8px; margin-bottom: 10px; }
@@ -236,7 +242,7 @@ article .failed { margin-top: 24px; }
 .progress a, .progress .link { white-space: nowrap; } .progress .link:hover { color: inherit; }
 .track { position: absolute; inset: auto 0 0 0; height: 3px; } .track i { display: block; height: 100%; background: var(--accent); transition: width .6s; }
 .floating { width: min(720px, calc(100% - 48px)); margin: 16px auto 0; }
-.welcome + .floating { position: fixed; inset: auto 0 16px; margin: 0 auto; z-index: 1; box-shadow: var(--shadow); border-radius: 8px; } .welcome + .floating > * { margin: 0 !important; }
+:is(.welcome, .door) + .floating { position: fixed; inset: auto 0 16px; margin: 0 auto; z-index: 1; box-shadow: var(--shadow); border-radius: 8px; } :is(.welcome, .door) + .floating > * { margin: 0 !important; }
 
 /* Pages */
 .page { flex: 1; overflow-y: auto; padding: 56px 24px; }
@@ -307,9 +313,8 @@ legend { margin-bottom: 8px; padding: 0; }
 .broken { padding: 15vh 24px; max-width: 600px; margin: auto; display: grid; gap: 16px; }
 
 @media (max-width: 900px) {
-  main.welcome { grid-template-columns: minmax(0, 1fr); }
-  .signin, .strip + .welcome .signin { min-height: 0; padding: 20px 20px 28px; } .signin > div { padding: 56px 0 40px; max-width: none; } .ways { max-width: none; }
-  .demo { padding: 36px 20px; } .demo > * { margin-inline: 0; max-width: none; } .lid { max-width: 230px; }
+  .hero, .strip + .welcome .hero { min-height: 0; padding: 16px 20px 24px; } .stage { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 32px 0 28px; } .lid { max-width: 200px; } .pitch h1 { margin-top: 24px; } .pitch .lead { margin-top: 20px; }
+  .begin { padding: 0 20px 64px; }
   .facts { padding: 48px 20px 56px; } .facts dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .how { padding: 56px 20px 0; } .proven { padding: 56px 20px 64px; } .proven ol { grid-template-columns: minmax(0, 1fr); }
 }
@@ -340,5 +345,5 @@ legend { margin-bottom: 8px; padding: 0; }
   .trip { padding: 16px 12px 14px; } .seen li { grid-template-columns: minmax(0, 1fr); }
 }
 @keyframes fall { to { background-position-y: 10px; } }
-@media (max-width: 560px) { .zec { flex-direction: column; } .zec > div:last-child { width: 100%; } .records { gap: 8px; } .records figure { padding: 14px; } }
+@media (max-width: 560px) { .hero nav .plain { display: none; } .pitch h1 { font-size: 4.25rem; } .zec { flex-direction: column; } .zec > div:last-child { width: 100%; } .records { gap: 8px; } .records figure { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }

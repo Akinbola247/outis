@@ -9,6 +9,7 @@ import { Balance, Privacy, Restore, Team } from './pages.tsx';
 import { Progress } from './Progress.tsx';
 import { Tour } from './Tour.tsx';
 import { Dialog, Eye, Google, Icon } from './ui.tsx';
+import { closeSignIn } from './SignIn.tsx';
 import { TEST_MODEL, Welcome, type Begin } from './Welcome.tsx';
 
 type View = 'chat' | 'team' | 'balance' | 'privacy';
@@ -41,6 +42,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
   useEffect(() => { const t = setTimeout(() => void engine.warm(), 4000); return () => clearTimeout(t); }, [engine]);
   const holder = s.role === 'allowance', status = { state: net.status.state, direct };
   const isNew = !holder && !s.purses.length && !s.chats.length && !s.funding && !s.exits.length && !s.cards.some((c) => c.since) && s.free?.step !== 'claim' && !s.offered;
+  useEffect(() => { if (!isNew) closeSignIn('replaceState'); }, [isNew]);
   const go = (v: View, c: string | null = null) => { setView(v); setChat(c); setMenu(false); };
   const dialogs = <>
     <Dialog open={fund !== null} title={s.funding ? `Adding ${usd(s.funding.amount)}` : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
