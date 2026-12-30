@@ -39,3 +39,14 @@ The app replaces `fetch` and removes the other ways out. The page's Content Secu
 Direct HTTP hosts Chrome saw during the whole run, apart from the app's own: `validator.nymtech.net`.
 
 The policy has to allow `wss:` to any host, because Nym's entry gateways change. Code running inside the page could use that, so the app loads no third-party scripts.
+
+## Latency
+
+The mixnet took 34.9 s to connect, once per visit. Each request was then made 5 times. The first one to a host is slower because it looks up the name and opens a connection through the mixnet. The Outis gateway is already warm, because the app uses it to test the tunnel while connecting.
+
+| Flow | First request | Later requests (median) | Direct (median) |
+|---|---|---|---|
+| BNB Chain (`bsc-testnet-rpc.publicnode.com`) | 18.2 s | 1.0 s | 0.30 s |
+| Hardware proof (Intel) (`api.trustedservices.intel.com`) | 9.9 s | 1.5 s | 0.22 s |
+| Privacy Pools approval (`api-v2.0xbow.io`) | 8.3 s | 1.0 s | 0.49 s |
+| Outis gateway (`outis-testnet.fly.dev`) | 1.3 s | 0.8 s | 0.16 s |
