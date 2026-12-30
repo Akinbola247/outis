@@ -127,4 +127,21 @@ contract OutisVaultTest is Test {
         assertEq(v.totalHeld(), 0);
     }
 
+    function test_withheldRefundIsRecoverableAfterExpiry() public {
+        uint64 d = _deposit(10 * U, 1);
+        skip(90 days - 1);
+        v.startExit(d, 4 * U, 5, out, ok);
+        skip(1 hours - 1);
+        vm.prank(op);
+        v.challengeSpend(5, 2, 0, 11, 12, ok);
+        vm.expectRevert(OutisVault.Expired.selector);
+        v.startExit(d, 3 * U, 6, out, ok);
+        v.startExitKnown(d, 3 * U, 6, out, 11, 12, ok);
+        skip(2 hours + 2);
+        vm.prank(op);
+        v.sweep(d);
+        v.finishExit(6);
+        assertEq(t.balanceOf(out), 3e18);
+    }
+
 }
