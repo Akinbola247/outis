@@ -18,3 +18,11 @@ test('refund adds to the hidden balance', () => {
   expect(addBalance(commit(n), 77n)).toEqual(commit({ ...n, bal: n.bal + 77n }));
   expect(addBalance(commit(n), 0n)).toEqual(commit(n));
 });
+test('signature verifies under circomlibjs and rejects changes', () => {
+  const s = new NoteSigner(newSeed()), c = commit(n), sig = s.sign(9n, c), F = ed.F;
+  const ok = ed.verifyPoseidon(F.e(poseidon3([9n, c.x, c.y])), { R8: [F.e(sig.R8x), F.e(sig.R8y)], S: sig.S }, [F.e(s.publicKey.x), F.e(s.publicKey.y)]);
+  expect(ok).toBe(true);
+  expect(verifySignature(9n, s.publicKey, c, sig)).toBe(true);
+  expect(verifySignature(10n, s.publicKey, c, sig)).toBe(false);
+  expect(verifySignature(9n, s.publicKey, addBalance(c, 1n), sig)).toBe(false);
+});
