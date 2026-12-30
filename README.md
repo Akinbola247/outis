@@ -125,3 +125,9 @@ pnpm nym:report                  # measures what leaves the browser; writes docs
 | [apps/approvals](apps/approvals/src) | Approves deposits in our testnet copy of Privacy Pools, and keeps its events for wallets. |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the protocol, and [docs/ROUTING.md](docs/ROUTING.md) lists everything that leaves the browser.
+
+## Built on
+
+[Nym](https://nym.com) for the network, [Privacy Pools v2](https://github.com/0xbow-io/privacy-pools-v2-monorepo) by 0xbow and [Zcash](https://z.cash) for funding, [NoirWallet's adapter](https://github.com/NoirWallet/zcash-wallet-adapter) for paying in ZEC, [NEAR AI Cloud](https://near.ai) for attested models, and BNB Smart Chain for settlement.
+
+0xbow's contracts are licensed for testing only, so they are fetched at build time and never included here. Mainnet uses 0xbow's own deployment.
