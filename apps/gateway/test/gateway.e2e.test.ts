@@ -334,3 +334,8 @@ test('ZEC orders pause while the Zcash chain cannot be read, and nothing already
   expect(await deposited(z.order.id)).toBe(true);
   expect((await orderZec()).order.state).toBe('waiting');
 }, 60_000);
+
+test('notices a failed sync even though the Zcash wallet exits normally', () => {
+  expect(syncError('Launching sync task...\nerror: Sync error.\ncaused by: server error\ncaused by: invalid consensus branch id 0x42e13092\nZingo CLI quit successfully.\n')).toContain('invalid consensus branch id');
+  expect(syncError('Launching sync task...\nZingo CLI quit successfully.\n')).toBeUndefined();
+});
