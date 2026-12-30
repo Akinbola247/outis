@@ -13,7 +13,7 @@ export class VaultChain {
   readonly #open = new Map<string, number>();
   readonly #notes = new Map<string, Point>();
   #scanning?: Promise<void>;
-  lastScan = 0;
+  lastScan = 0; retryMs = 3000;
   constructor(readonly pub: PublicClient, readonly wallet: WalletClient<Transport, Chain, Account>, readonly vault: Address,
     readonly store: Store, readonly fromBlock: bigint, readonly log: (m: string) => void, readonly range = 1000n) {}
 
@@ -54,13 +54,22 @@ export class VaultChain {
       await this.#mined('approve', await this.wallet.writeContract({ address: token, abi: erc20Abi, functionName: 'approve', args, account, chain: this.wallet.chain }));
     });
   }
+  /** To an address without BNB. Public RPC servers now and then refuse a good transaction, so look whether it arrived and try again. */
+  async #transfer(to: Address, value: bigint) {
+    for (let i = 1; ; i++) try { await this.#mined('transfer', await this.wallet.sendTransaction({ to, value, account: this.wallet.account, chain: this.wallet.chain })); return; } catch (e) {
+      this.log(`Transfer attempt ${i} failed: ${(e as { details?: string }).details ?? (e as Error).message.split('\n')[0]}`);
+      await new Promise((r) => setTimeout(r, this.retryMs));
+      if ((await this.pub.getBalance({ address: to })) > 0n) return;
+      if (i === 4) throw e;
+    }
+  }
   /** Sends BNB to an address that has none, and keeps `reserve` for the operator's own work. False if there is not enough. */
   giveBnb(to: Address, value: bigint, reserve: bigint): Promise<boolean> {
     return this.#inTurn(async () => {
       const [has, mine] = await Promise.all([to, this.wallet.account.address].map((address) => this.pub.getBalance({ address })));
       if (has! > 0n) return true;
       if (mine! < value + reserve) return false;
-      await this.#mined('practice', await this.wallet.sendTransaction({ to, value, account: this.wallet.account, chain: this.wallet.chain }));
+      await this.#transfer(to, value);
       return true;
     });
   }
@@ -68,7 +77,7 @@ export class VaultChain {
   giveGas(to: Address) {
     return this.#inTurn(async () => {
       if ((await this.pub.getBalance({ address: to })) > 0n) return;
-      await this.#mined('gas', await this.wallet.sendTransaction({ to, value: (await this.pub.getGasPrice()) * 2_000_000n, account: this.wallet.account, chain: this.wallet.chain }));
+      await this.#transfer(to, (await this.pub.getGasPrice()) * 2_000_000n);
     });
   }
 
