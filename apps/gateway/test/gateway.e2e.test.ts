@@ -303,3 +303,15 @@ test('ZEC payments that are short, shared between orders or unknown are not cred
   pay([a.order.memo], 10_200_000n); // the rest
   expect(await deposited(a.order.id)).toBe(true);
 }, 60_000);
+
+test('a late ZEC payment counts at the new price and can be topped up', async () => {
+  const z = await orderZec(), late = Date.now() / 1000 + 9_000;
+  zecPrice = 40_000_000n; // ZEC fell, so the old amount is no longer enough
+  gw.store.db.prepare('UPDATE zec_orders SET expires=1 WHERE id=?').run(z.order.id);
+  gw.zec!.forgetPrice();
+  pay([z.order.memo], 20_200_000n, { time: late });
+  expect(await until(async () => (await client.zecOrder(z.order.id)).zat === '25250000')).toBe(true);
+  expect((await client.zecOrder(z.order.id)).state).toBe('waiting');
+  pay([z.order.memo], 5_050_000n, { time: late });
+  expect(await deposited(z.order.id)).toBe(true);
+}, 60_000);
