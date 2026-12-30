@@ -27,3 +27,8 @@ test('only the newest blocks are asked from the chain', async () => {
   await c.request({ method: 'eth_blockNumber' });
   expect(asked).toEqual(['eth_getLogs 101', 'eth_getLogs 103', 'eth_blockNumber']);
 });
+test('without the list, everything goes to the chain', async () => {
+  const { asked, get } = setup(() => { throw new Error('offline'); });
+  expect(await get({ fromBlock: toHex(0), toBlock: toHex(50) })).toHaveLength(4);
+  expect(asked).toEqual(['eth_getLogs 0']);
+});
