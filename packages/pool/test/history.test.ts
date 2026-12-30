@@ -20,3 +20,10 @@ test('old events come from the kept list, with the same filters a server applies
   expect(await get({ topics: [null, null], fromBlock: toHex(0), toBlock: toHex(50) })).toEqual([20, 30]); // too few topics never match
   expect(asked).toEqual([]);
 });
+test('only the newest blocks are asked from the chain', async () => {
+  const { asked, get, c } = setup();
+  expect(await get({ fromBlock: toHex(0), toBlock: 'latest' })).toEqual([10, 20, 30, 105]);
+  expect(await get({ fromBlock: toHex(103), toBlock: toHex(110) })).toEqual([105]);
+  await c.request({ method: 'eth_blockNumber' });
+  expect(asked).toEqual(['eth_getLogs 101', 'eth_getLogs 103', 'eth_blockNumber']);
+});
