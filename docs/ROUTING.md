@@ -18,3 +18,7 @@ Measured on 2026-12-30 by `pnpm nym:report`, using the production build in Chrom
 | Nym entry gateway | one public Nym node, over `wss:` | **Direct** | This is the way into the mixnet. It sees your address and encrypted packets, never the destination. |
 
 The gateway makes its own direct calls to BNB Chain, NEAR AI, a Zcash server and price feeds. They carry no user address, because the gateway never receives one.
+
+## The address a server sees
+
+An echo service (`api.ipify.org`) was asked from this machine and from inside the app. **The two addresses were different.** They are not printed here, because one of them is a home address.
