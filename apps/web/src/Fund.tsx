@@ -17,7 +17,7 @@ export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: G
   const option = (v: Way, name: string, time: string, text: string) => <label className="option"><input type="radio" name="route" checked={way === v} onChange={() => setWay(v)} /><span><b>{name}</b><em>{time}</em><small>{text}</small></span></label>;
   return (
     <>
-      {engine.config.practice && pool && !f && way !== 'card' && <div className="practice"><p><b>Try the private route with our test BNB</b>We send you enough for $1. It goes through Privacy Pools and comes out at a fresh address, with only a zero-knowledge proof between the two. About 4 minutes, in the background.</p>
+      {engine.config.practice && pool && !f && way !== 'card' && <div className="practice"><p><b>Try the private route with our test BNB</b>We send you enough for $1. It goes through Privacy Pools and comes out at a fresh address, with only a zero-knowledge proof between the two. It takes 5 to 10 minutes, in the background.</p>
         <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(U, 'pool', true); }}>Start a $1 practice run</button></div>}
       <fieldset><legend>{engine.config.practice && !f && way !== 'card' ? 'Or bring your own' : 'Amount'}</legend><div className="choices">{[10n, 25n, 100n].map((n) => <label key={String(n)}><input type="radio" name="amount" checked={amount === n * U} onChange={() => setAmount(n * U)} />${String(n)}</label>)}</div>
         <p className="note">Everyone uses the same three amounts, so yours does not stand out.</p></fieldset>
@@ -25,7 +25,7 @@ export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: G
         {card && option('card', 'Card', 'About 30 seconds', 'You pay on Stripe’s page. We can’t tell which questions a card paid for. This balance can be spent, not withdrawn.')}
         {!f && <>
           {option('straight', 'BNB from your wallet', 'About a minute', 'Anyone can see that you funded Outis, but not what you ask or when. You can withdraw what you don’t use.')}
-          {pool && option('pool', 'BNB, privately', pool.official ? 'Up to an hour' : 'About 4 minutes', 'Goes through Privacy Pools first, so nobody can link the balance to your wallet. It runs in the background.')}
+          {pool && option('pool', 'BNB, privately', pool.official ? 'Up to an hour' : '5 to 10 minutes', 'Goes through Privacy Pools first, so nobody can link the balance to your wallet. It runs in the background.')}
           {zcash && option('zec', 'Shielded ZEC', zcash === 'main' ? 'About 12 minutes' : 'About 5 minutes', 'Your payment is hidden on Zcash. Outis then makes the deposit, so for a few minutes you are trusting us with it.')}</>}
       </fieldset>
       {way === 'card' ? <PayCard key={String(amount)} engine={engine} amount={amount} close={close} /> : <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(amount, way); }}>Continue</button>}
