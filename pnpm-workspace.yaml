@@ -1,0 +1,14 @@
+packages:
+  - circuits
+  - contracts
+  - packages/*
+  - apps/*
+allowBuilds:
+  secp256k1: false
+  bufferutil: false
+  utf-8-validate: false
+  blake-hash: false
+  esbuild: true
+minimumReleaseAgeExclude:
+  - tsx@4.23.18
+  - viem@2.58.16
