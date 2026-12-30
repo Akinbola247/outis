@@ -62,7 +62,7 @@ export function testProvider(key: Hex): Provider {
       const q = JSON.parse(body), last = String(q.messages?.at(-1)?.content ?? '');
       if (last === '/huge') return json(200, { id: 'test-huge', choices: [], usage: { prompt_tokens: 1, completion_tokens: 1_000_000 } });
       if (last === '/fail') return json(500, { error: { message: 'The test model was asked to fail.' } });
-      const content = `This is a test answer. No AI model ran. You wrote ${last.length} characters.`;
+      const content = `**This is a test answer. No AI model ran.** You wrote ${last.length} characters.\n\nThe payment was real: a zero-knowledge proof covered it, and your browser checked the bill before showing you this. Open “Who saw this?” to see exactly what reached us.`;
       const id = `test-${crypto.randomUUID()}`;
       const a = json(200, {
         id, object: 'chat.completion', model: q.model, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content } }],
