@@ -24,7 +24,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
   const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false), [draft, setDraft] = useState('');
   const start = () => {
     setProblem('');
-    connect().then(() => engine.client.info()).then((i) => { setInfo(i); void engine.runFunding(); void engine.credits.run(); void engine.credits.watch(); return engine.sync(); }).catch((e) => setProblem(short(e)));
+    connect().then(() => engine.client.info()).then((i) => { setInfo(i); void engine.runFunding(); void engine.credits.run(); void engine.credits.watch(); return engine.sync(); }).then(() => void engine.reachChain()).catch((e) => setProblem(short(e)));
   };
   useEffect(start, [engine]);
   const begin = (b: Begin) => {

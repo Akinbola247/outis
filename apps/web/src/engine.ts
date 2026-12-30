@@ -1,5 +1,5 @@
 // The wallet: keys, balances, funding steps, questions and exits. State lives in this browser only.
-import { CREDIT_DID, createProver, deriveSeed, funderAbi, MAX_BODY, newSeed, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue, toSolidity, wirePoint, vaultAbi, CallFailed,
+import { CREDIT_DID, createProver, GatewayError, deriveSeed, funderAbi, MAX_BODY, newSeed, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue, toSolidity, wirePoint, vaultAbi, CallFailed,
   type Circuit, type CreditInfo, type Message, type Note, type Receipt, type ZecOrder } from '@outis/core';
 import type { PoolConfig } from '@outis/pool';
 import { createPublicClient, createWalletClient, defineChain, encodeFunctionData, formatEther, http, keccak256, parseAbi, toHex, type Address, type Hex } from 'viem';
@@ -85,6 +85,8 @@ export class Engine {
   #transport() { return http(this.config.rpcUrl, { timeout: 90_000, retryCount: 3 }); }
   /** Loads what the first question needs into the browser's cache, while the mixnet is still connecting. */
   async warm() { for (const c of ['issue', 'spend']) for (const e of ['wasm', 'zkey']) await fetch(`/circuits/${c}.${e}`).then((r) => r.arrayBuffer()).catch(() => {}); }
+  /** The first request to a server takes 10 to 20 seconds through the mixnet. This gets that over with before anyone waits for it. */
+  async reachChain() { while (this.state.asking) await sleep(1000); await patiently(() => this.#pub.getBlockNumber()).catch(() => {}); }
   subscribe = (l: () => void) => { this.#listeners.add(l); return () => { this.#listeners.delete(l); }; };
   get = () => this.state;
   update(f: (s: State) => void) {
@@ -142,8 +144,9 @@ export class Engine {
     if (f.step === 'zec' || f.step === 'credit') return this.#zecStep(f);
     const amount = BigInt(f.amount), gas = await this.#pub.getGasPrice(), balance = (k: 'in' | 'out') => this.#pub.getBalance({ address: this.#account(k, f.salt).address });
     if (f.step === 'send') {
+      let refused: Error | undefined;
       const need = (await this.bnbNeeded(amount, f.via === 'pool')) * 98n / 100n;
-      if (f.practice && (await balance('in')) < need) try { await this.client.practiceBnb(this.fundingAddress(f.salt), await this.bnbNeeded(amount, f.via === 'pool')); } catch (e) {
+      if (f.practice && (await balance('in')) < need) try { await patiently(async () => { try { await this.client.practiceBnb(this.fundingAddress(f.salt), await this.bnbNeeded(amount, f.via === 'pool')); } catch (e) { if (e instanceof GatewayError && e.status !== 500) refused = e; else throw e; } }); if (refused) throw refused; } catch (e) {
         // Out of test BNB: the same deposit goes on with BNB from anywhere else.
         this.update((s) => { if (s.funding) s.funding.practice = false; s.notice = short(e); });
       }
