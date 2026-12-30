@@ -74,10 +74,13 @@ let current: { c: BrowserContext; p: Page } | undefined;
 try {
   const one = current = await device(), { p } = one;
   await p.goto(HOME); await p.getByText('Ask as nobody.').waitFor(); await shot(p, '1-welcome'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-welcome-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
+  check(await p.getByRole('button', { name: 'Continue with Google' }).count() === 0, 'the landing page asks nobody to sign in');
+  await p.getByLabel('Type something you would never tell a chatbot').fill('typed before signing in'); await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.getByText('Come in, nobody.').waitFor(); await shot(p, '1-sign-in'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-sign-in-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
+  await p.goBack(); check(await p.getByLabel('Type something you would never tell a chatbot').inputValue() === 'typed before signing in', 'the back button returns to the landing page, with what was typed'); await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   let t = Date.now();
   await p.getByRole('button', { name: 'Continue with Google' }).click(); await balance(p, '$0.25');
   check(true, `Google sign-in to a usable balance in ${((Date.now() - t) / 1000).toFixed(1)} s`);
-  check(one.c.pages().length === 1, 'the Google window closed itself'); await shot(p, '2-new-chat');
+  check(one.c.pages().length === 1, 'the Google window closed itself'); check(!p.url().includes('#'), 'and the sign-in address is gone'); await shot(p, '2-new-chat');
   await ask(p, 'What should a small firm check before using AI on client files?'); await p.locator('.seen').getByText('One payment proof and').waitFor(); await p.locator('.slip').scrollIntoViewIfNeeded(); await shot(p, '3-answer');
   const record = await p.evaluate(() => { const c = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('/chats'))!)!); return c[0].turns[0].receipt.sent; });
   check(/^\d{60,}$/.test(record.nullifier) && record.bytes > 100 && record.readable === true, 'the first answer shows what really reached the gateway, and admits the test model can read it');
@@ -105,7 +108,7 @@ try {
   check(true, `card payment to balance in ${((Date.now() - t) / 1000).toFixed(1)} s`);
 
   await p.locator('aside .purse').click(); await p.getByText('Back it up').waitFor(); await p.getByLabel('Passphrase').fill('four calm bronze eyes'); await p.getByLabel('Repeat it').fill('four calm bronze eyes'); await p.getByRole('button', { name: 'Save with Google' }).click(); await p.getByText('Backed up with your Google account').waitFor(); await shot(p, '10-balance');
-  const had = await dollars(p), two = current = await device(); await two.p.goto(HOME); await two.p.getByRole('button', { name: 'Continue with Google' }).click(); await two.p.getByText('Welcome back').waitFor();
+  const had = await dollars(p), two = current = await device(); await two.p.goto(`${HOME}/#sign-in`); await two.p.getByRole('button', { name: 'Continue with Google' }).click(); await two.p.getByText('Welcome back').waitFor();
   await two.p.getByLabel('Passphrase').fill('not the right one'); await two.p.getByRole('button', { name: 'Restore' }).click(); await two.p.getByText('does not open this backup').waitFor();
   await two.p.getByLabel('Passphrase').fill('four calm bronze eyes'); await two.p.getByRole('button', { name: 'Restore' }).click(); await balance(two.p, had); check(true, `a second device got ${had} back with Google and the passphrase`); await two.c.close(); current = one;
 
@@ -122,7 +125,7 @@ try {
   const tab = await three.c.newPage(); await tab.goto(HOME); await tab.locator('aside').waitFor();
   await q3.bringToFront(); await q3.getByLabel('Repeat it').fill('five calm bronze eyes'); await q3.getByRole('button', { name: 'Save with Google and log out' }).click();
   await q3.getByText('Ask as nobody.').waitFor(); await tab.getByText('Ask as nobody.').waitFor(); await tab.close(); check(await q3.evaluate(() => localStorage.length) === 0, 'logging out leaves nothing behind, in either tab');
-  await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Welcome back').waitFor(); await q3.getByLabel('Passphrase').fill('five calm bronze eyes'); await q3.getByRole('button', { name: 'Restore', exact: true }).click(); await q3.waitForFunction((w) => Math.abs(Number(document.querySelector('aside .purse b')?.textContent?.slice(1)) - w) < 0.011, both);
+  await q3.getByRole('button', { name: 'Sign in', exact: true }).click(); await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Welcome back').waitFor(); await q3.getByLabel('Passphrase').fill('five calm bronze eyes'); await q3.getByRole('button', { name: 'Restore', exact: true }).click(); await q3.waitForFunction((w) => Math.abs(Number(document.querySelector('aside .purse b')?.textContent?.slice(1)) - w) < 0.011, both);
   check(true, 'logging back in brings the whole balance back'); await menu(q3); await q3.getByText('Your balance is saved').waitFor(); await q3.locator('dialog[open]').getByRole('button', { name: 'Log out' }).click(); await q3.getByText('Ask as nobody.').waitFor(); await three.c.close(); current = one;
 
   await p.getByRole('button', { name: 'Privacy' }).click(); await p.getByRole('button', { name: 'Compare', exact: true }).click(); await p.getByText('The same, because this build has no mixnet').waitFor(); await shot(p, '11-privacy'); check(await p.locator('.tour .done').count() === 3, 'the getting-started list ticked off what was done, and not a private deposit that never happened'); await p.locator('aside .purse').click();
