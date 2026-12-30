@@ -45,3 +45,13 @@ A split gives the child note its own seed. The link carries that seed, so its ho
 `startExit` reveals the deposit, the balance and the nullifier, and opens a window. If that note was already spent, the operator shows the spend proof in the window and the exit is cancelled. Otherwise anyone can call `finishExit`, and the money goes to the address in the proof.
 
 A cancelled exit also records the next note onchain. If the operator had withheld that note's signature, the owner can now exit from it without one. Withholding a refund therefore gains the operator nothing.
+
+## One question
+
+1. The wallet checks the attestation of the model's machines and encrypts the question to them.
+2. It proves the payment and sends both through Nym to `/v1/call`.
+3. The gateway verifies the proof, stores the nullifier and forwards the ciphertext.
+4. NEAR AI reports token counts. The gateway charges for those and signs the refund.
+5. The wallet decrypts the answer, checks the machine's signature over it, recomputes the price from the public price list, and refuses the receipt if anything is off.
+
+If the connection drops, the wallet sends the same payment again and gets the stored answer. If the model fails, the refund is the full hold. Secrets come from a seed, so a wallet that missed an answer recovers its balance with `/v1/recover`.
