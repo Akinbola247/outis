@@ -1,0 +1,43 @@
+{
+  "name": "outis",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.4.1",
+  "devDependencies": {
+    "@0xbow/privacy-pools-v2-sdk": "1.1.0",
+    "@nymproject/mix-fetch": "3.1.2",
+    "@outis/approvals": "workspace:*",
+    "@outis/core": "workspace:*",
+    "@outis/pool": "workspace:*",
+    "@types/node": "22.20.0",
+    "jose": "6.3.1",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.18",
+    "typescript": "7.1.2",
+    "viem": "2.58.16"
+  },
+  "scripts": {
+    "launch": "tsx scripts/launch.ts",
+    "start": "tsx scripts/start.ts",
+    "typecheck": "tsc -p .",
+    "test": "pnpm -r --parallel test",
+    "keys": "tsx scripts/keys.ts",
+    "deploy:outis": "tsx scripts/deploy.ts",
+    "pool:fetch": "bash scripts/pool/fetch.sh",
+    "deploy:pool": "tsx scripts/pool/deploy.ts",
+    "pool:services": "tsx scripts/pool/services.ts",
+    "zec:build": "scripts/zec/build.sh",
+    "zec:wallet": "tsx scripts/zec/wallet.ts",
+    "gateway": "pnpm --filter @outis/gateway start",
+    "pool:circuits": "tsx scripts/pool/circuits.ts",
+    "e2e": "tsx scripts/e2e.ts",
+    "nym:report": "tsx scripts/routing-report.ts",
+    "e2e:zec": "tsx scripts/zec/e2e.ts",
+    "e2e:ui": "tsx scripts/ui-test.ts",
+    "web:config": "tsx scripts/web-config.ts",
+    "web": "pnpm --filter @outis/web dev"
+  }
+}
