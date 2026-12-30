@@ -78,3 +78,12 @@ test('spend, then walk away with the exact remainder; operator collects the exac
   await send(op(), 'sweep', [f.did]);
   expect(await cash(op().account.address) - before).toBe(42_011n);
 }, 60_000);
+
+test('exiting with an old balance is cancelled', async () => {
+  const f = await fund(10n * U), c = await call(f.note, 50_000n, 30_000n);
+  const e = await startExit(f.note, f.owner, newPayee());
+  await challenge(c);
+  await chain.warp(HOUR);
+  await expect(send(user(), 'finishExit', [e.nullifier])).rejects.toThrow('NoSuchExit');
+  await expect(startExit(f.note, f.owner, newPayee())).rejects.toThrow('NoteUsed');
+}, 60_000);
