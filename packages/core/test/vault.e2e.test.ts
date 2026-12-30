@@ -87,3 +87,13 @@ test('exiting with an old balance is cancelled', async () => {
   await expect(send(user(), 'finishExit', [e.nullifier])).rejects.toThrow('NoSuchExit');
   await expect(startExit(f.note, f.owner, newPayee())).rejects.toThrow('NoteUsed');
 }, 60_000);
+
+test('a refund the operator kept back is recovered onchain', async () => {
+  const f = await fund(10n * U), c = await call(f.note, 50_000n, 20_000n), to = newPayee();
+  await startExit(f.note, f.owner, newPayee());
+  await challenge(c);
+  const e = await startExit(c.unsigned, f.owner, to);
+  await chain.warp(HOUR);
+  await send(user(), 'finishExit', [e.nullifier]);
+  expect(await cash(to)).toBe(10n * U - 20_000n);
+}, 60_000);
