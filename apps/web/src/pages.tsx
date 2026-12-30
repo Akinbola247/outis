@@ -3,7 +3,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { isAddress } from 'viem';
 import { saveFile, SaveWithGoogle } from './Account.tsx';
 import { micro, money, short, usd, type Engine } from './engine.ts';
-import type { Flow } from './net.ts';
+import { compareAddresses, report, seconds, summarise, tryToLeak, type Attempt, type Seen } from './check.ts';
+import type { Flow, Status } from './net.ts';
+import { Paths } from './Paths.tsx';
 import { Copy, day, duration, Failed, Tx, useAction, useNow } from './ui.tsx';
 
 export const Page = ({ title, lead, children }: { title: string; lead: ReactNode; children: ReactNode }) => <div className="page"><div><h1>{title}</h1><p className="lead">{lead}</p>{children}</div></div>;
@@ -98,22 +100,30 @@ export function Restore({ engine }: { engine: Engine }) {
 }
 
 const WHERE = { mixnet: 'Mixnet', direct: 'Direct', files: 'Our server' };
-export function Privacy({ flows, detail, direct, engine }: { flows: Flow[]; detail?: string; direct: boolean; engine: Engine }) {
-  const groups = Object.values(Object.groupBy(flows, (f) => `${f.route}|${f.what}|${f.host}`)).map((g) => ({ ...g![0]!, n: g!.length, avg: Math.round(g!.reduce((t, f) => t + (f.ms ?? 0), 0) / g!.length), bad: g!.filter((f) => f.ok === false).length }));
-  const { google, card } = engine.credits.offer;
+export function Privacy({ flows, status, test, direct, engine }: { flows: Flow[]; status: Status; test: boolean; direct: boolean; engine: Engine }) {
+  const rows = summarise(flows), { google, card } = engine.credits.offer, address = useAction(short), leak = useAction(short), [seen, setSeen] = useState<Seen>(), [leaks, setLeaks] = useState<Attempt[]>();
+  const done = () => engine.update((x) => { x.tour = { ...x.tour, checked: true }; });
+  const save = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([report({ network: engine.config.network, status, rows, seen, leaks })], { type: 'text/markdown' })); a.download = 'outis-routing-report.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); };
   return (
-    <Page title="Privacy" lead="Who learns what, and every request this page has made.">
-      <div className="scroll"><table><thead><tr><th>Who</th><th>Learns</th><th>Never learns</th></tr></thead><tbody>
-        <tr><td>Outis</td><td>That someone with a valid balance asked something, which model, and how long it was</td><td>What you asked, your address, or which balance paid</td></tr>
-        <tr><td>The AI provider</td><td>That Outis sent an encrypted question</td><td>What it says, or that you exist</td></tr>
-        {google && <tr><td>Google</td><td>That your account signed in to Outis, and when</td><td>Anything you ask or spend</td></tr>}
-        {card && <tr><td>Stripe and your bank</td><td>That you bought Outis credit</td><td>Anything you ask, or when</td></tr>}
-        <tr><td>Whoever gave you an Allowance</td><td>How much you spent, over how many questions</td><td>What you asked</td></tr></tbody></table></div>
-      <h2>What left this page</h2>
-      {direct ? <p>This is a local development build. It connects directly, so servers can see your address.</p> : <p>Requests go out through five Nym mixnet hops, so no server sees your address. The only direct downloads are this app’s own public files, which are the same for every visitor. Your browser blocks everything else. {(google || card) && 'Google’s and Stripe’s pages open in their own window and connect directly.'}</p>}
-      <Failed>{detail}</Failed>
-      <div className="scroll"><table><thead><tr><th>What</th><th>Host</th><th>Route</th><th>Count</th><th>Average</th></tr></thead>
-        <tbody>{groups.map((g) => <tr key={`${g.route}${g.what}${g.host}`}><td>{g.what}</td><td>{g.host}</td><td className={g.route}>{WHERE[g.route]}</td><td>{g.n}{g.bad ? `, ${g.bad} failed` : ''}</td><td>{g.avg} ms</td></tr>)}</tbody></table></div>
+    <Page title="Don’t trust us. Test us." lead="Two tests you can run now, and a record of every request this page has made.">
+      <div className="tests">
+        <section className="card"><h2>Which address do we see?</h2>
+          {seen ? <><dl className="versus"><div><dt>Without the mixnet</dt><dd>{seen.direct}</dd></div><div><dt>When you ask</dt><dd>{seen.mixnet}</dd></div></dl><p className={seen.same ? 'failed' : 'passed'}>{seen.same ? direct ? 'The same, because this build has no mixnet.' : 'They are the same. Don’t ask anything private, and tell us.' : 'Different. We can’t see where you are.'}</p></>
+            : <p>Our server reports the address it sees, once directly and once the way your questions travel. The direct request is made only for this test.</p>}
+          <button disabled={address.busy} onClick={() => void address.run(async () => { setSeen(await compareAddresses(engine.config.gatewayUrl)); done(); })}>{address.busy ? 'Asking through the mixnet…' : seen ? 'Compare again' : 'Compare'}</button><Failed>{address.error}</Failed></section>
+        <section className="card"><h2>Can this page go around it?</h2>
+          {leaks ? <ul className="leaks">{leaks.map((x) => <li key={x.name} className={x.blocked ? '' : 'failed'}>{x.name}<b>{x.blocked ? 'Blocked' : 'Not blocked'}</b></li>)}</ul>
+            : <p>Six ways a web page can reach another server without telling you. Each should be blocked by your own browser.</p>}
+          <button disabled={leak.busy || direct} onClick={() => void leak.run(async () => { setLeaks(await tryToLeak()); done(); })}>{leak.busy ? 'Trying…' : leaks ? 'Try again' : 'Try to leak'}</button>{direct && <p className="note">Not in this build: it connects directly.</p>}<Failed>{leak.error}</Failed></section>
+      </div>
+      <div className="head"><h2>What left this page</h2><button onClick={save}>Save as a report</button></div>
+      <p>{direct ? 'This is a local development build. It connects directly, so servers can see your address.' : <>Everything that could name you goes through five Nym hops. The app’s own files come straight from our server and are the same for everyone. {status.took && `Connecting took ${seconds(status.took)} this time.`}</>}</p>
+      <Failed>{status.detail}</Failed>
+      <div className="scroll"><table><thead><tr><th>What</th><th>Host</th><th>Route</th><th>Requests</th><th>First</th><th>Typical</th></tr></thead>
+        <tbody>{rows.map((g) => <tr key={`${g.route}${g.what}${g.host}`}><td>{g.what}</td><td>{g.host}</td><td className={g.route}>{WHERE[g.route]}</td><td>{g.n}{g.failed ? `, ${g.failed} failed` : ''}</td><td>{seconds(g.first)}</td><td>{g.typical !== null && seconds(g.typical)}</td></tr>)}</tbody></table></div>
+      <h2>Who learns what</h2>
+      <Paths test={test} />
+      {(google || card) && <p className="note">{google && 'If you sign in, Google learns that your account opened Outis, and when. '}{card && 'If you pay by card, Stripe and your bank learn that you bought credit. '}Both open in their own window and connect directly. Neither learns what you ask.</p>}
     </Page>
   );
 }
