@@ -103,3 +103,10 @@ test('a failed model costs nothing', async () => {
   expect([p.n.bal, p.n.index, e.charged]).toEqual([10n * U, 1, 0n]);
   await ask(p, 'still works');
 }, 60_000);
+
+test('an answer that costs more than was held is charged but not delivered', async () => {
+  const p = purse((await fund()).note), cap = BigInt((await client.model(MODEL)).cap);
+  const e = await ask(p, '/huge').catch((x) => x);
+  expect([e.charged, p.n.bal]).toEqual([cap, 10n * U - cap]);
+  await expect(ask(p, 'x'.repeat(MAX_BODY))).rejects.toThrow('too long');
+}, 60_000);
