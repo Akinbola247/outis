@@ -165,4 +165,15 @@ contract OutisVaultTest is Test {
         v.deposit(U, 77, 1, 11, 12, ok);
     }
 
+    function test_operatorHandover() public {
+        vm.prank(op);
+        v.offerOperator(user);
+        vm.expectRevert(OutisVault.NotOperator.selector);
+        v.acceptOperator();
+        vm.prank(user);
+        v.acceptOperator();
+        assertEq(v.operator(), user);
+    }
+
+    /// The vault always holds enough to pay every open balance.
 }
