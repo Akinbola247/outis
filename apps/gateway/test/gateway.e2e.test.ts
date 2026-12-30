@@ -89,3 +89,9 @@ test('asks, pays the exact price and gets a checked receipt', async () => {
   expect(p.n.bal).toBe(10n * U - BigInt(a.receipt.cost) - BigInt(b.receipt.cost));
   expect(p.n.index).toBe(2);
 }, 60_000);
+
+test('two questions at once are paid one after the other', async () => {
+  const p = purse((await fund()).note);
+  await Promise.all([ask(p, 'one'), ask(p, 'two'), ask(p, 'three')]);
+  expect(p.n.index).toBe(3);
+}, 60_000);
