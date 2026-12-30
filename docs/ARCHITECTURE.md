@@ -39,3 +39,9 @@ Every signature covers a hash of the chain ID and the vault address, so notes ca
 ## Allowances
 
 A split gives the child note its own seed. The link carries that seed, so its holder can spend. The parent created the seed and can therefore follow the child's nullifiers and see totals. It never sees questions. Taking an Allowance back moves the balance to a seed its holder never had. Only the original depositor has the owner secret, so an Allowance cannot be withdrawn.
+
+## Walking away
+
+`startExit` reveals the deposit, the balance and the nullifier, and opens a window. If that note was already spent, the operator shows the spend proof in the window and the exit is cancelled. Otherwise anyone can call `finishExit`, and the money goes to the address in the proof.
+
+A cancelled exit also records the next note onchain. If the operator had withheld that note's signature, the owner can now exit from it without one. Withholding a refund therefore gains the operator nothing.
