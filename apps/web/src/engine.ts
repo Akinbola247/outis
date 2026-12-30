@@ -1,7 +1,7 @@
 // The wallet: keys, balances, funding steps, questions and exits. State lives in this browser only.
 import { CREDIT_DID, createProver, GatewayError, deriveSeed, funderAbi, MAX_BODY, newSeed, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue, toSolidity, wirePoint, vaultAbi, CallFailed,
   type Circuit, type CreditInfo, type Message, type Note, type Receipt, type ZecOrder } from '@outis/core';
-import type { PoolConfig } from '@outis/pool';
+import type { PoolConfig, PoolNote, PoolWallet } from '@outis/pool';
 import { createPublicClient, createWalletClient, defineChain, encodeFunctionData, formatEther, http, keccak256, parseAbi, toHex, type Address, type Hex } from 'viem';
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { Credits, type CardJob, type FreeJob } from './credits.ts';
@@ -137,6 +137,8 @@ export class Engine {
     } finally { this.#funding = false; }
   }
   #next(step: Step, label?: string, hash?: Hex) { this.update((s) => { Object.assign(s.funding!, { step, since: Date.now() }); if (hash) s.funding!.txs.push({ label: label!, hash }); }); }
+  /** The pool session that saw the approval, kept for the withdrawal. Opening another through the mixnet takes a minute or more. */
+  #open?: { salt: number; w: PoolWallet; note: PoolNote };
   async #pool(salt: number, withSigner: boolean) {
     const [{ PoolWallet }, c] = [await import('@outis/pool'), this.config.pool!];
     return PoolWallet.open({ ...c, chainId: this.config.chainId, rpcUrl: this.config.rpcUrl }, deriveSeed(this.state.seed, 'pool', salt), this.fundingAddress(salt),
@@ -165,11 +167,14 @@ export class Engine {
       this.#next('approval', 'Into Privacy Pools', await (await this.#pool(f.salt, true)).deposit(value));
     } else if (f.step === 'approval') {
       const w = await this.#pool(f.salt, false); // no signer from here on, so nothing touches the funding address again
-      while (this.state.funding && (await patiently(() => w.ready())).length === 0) await sleep(5000);
-      if (this.state.funding) this.#next('withdraw');
+      let note: PoolNote | undefined;
+      while (this.state.funding && !([note] = await patiently(() => w.ready()))[0]) await sleep(5000);
+      if (this.state.funding && note) { this.#open = { salt: f.salt, w, note }; this.#next('withdraw'); }
     } else if (f.step === 'withdraw') {
       if ((await balance('out')) > 0n) return this.#next('deposit');
-      const w = await this.#pool(f.salt, false), [note] = await w.ready();
+      const open = this.#open?.salt === f.salt ? this.#open : undefined;
+      this.#open = undefined; // good for one try: after a failure, everything is read again
+      const w = open?.w ?? await this.#pool(f.salt, false), note = open?.note ?? (await w.ready())[0];
       if (!note) throw new Error('The pool deposit is not ready yet.');
       this.#next('deposit', 'Out to a fresh address', (await w.withdraw(note, this.#account('out', f.salt).address, await this.bnbNeeded(amount, false))).hash);
     } else if (f.step === 'deposit') {
