@@ -18,7 +18,7 @@ export interface Config {
 export interface Proven { what: string; hash: Hex }
 export type Via = 'pool' | 'straight' | 'zec';
 export type Step = 'send' | 'zec' | 'credit' | 'pool' | 'approval' | 'withdraw' | 'deposit' | 'claim' | 'done';
-export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; error?: string; /** When the current step began. */ since?: number; /** Paid with test BNB from our server. */ practice?: boolean }
+export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; error?: string; /** When the current step began. */ since?: number; /** Paid with test BNB from our server. */ practice?: boolean; /** The BNB asked for, in wei. What is on screen and what the wallet waits for are this one number. */ need?: { wei: string; at: number } }
 export interface Purse { salt: number; start: string; note: Stored; expiry: number }
 export interface Allowance { id: string; name: string; start: Stored; limit: string; spent: string; calls: number; takenBack?: boolean }
 export interface Exit { nullifier: string; balance: string; to: Address; readyAt: number; salt: number; startTx: Hex; doneTx?: Hex; cancelled?: boolean }
@@ -106,10 +106,12 @@ export class Engine {
   fundingAddress(salt = this.state.funding?.salt ?? this.state.nextSalt) { return this.#account('in', salt).address; }
   #payer(f: { via: Via }) { return f.via === 'pool' ? 'out' as const : 'in' as const; }
 
+  /** Public RPC servers disagree about the gas price, sometimes several times over, so this takes the middle of what five answers say. */
+  async #gasPrice(): Promise<bigint> { const p = await Promise.all([1, 2, 3, 4, 5].map(() => this.#pub.getGasPrice())); return p.sort((a, b) => (a < b ? -1 : 1))[2]!; }
   async bnbNeeded(amount: bigint, viaPool: boolean): Promise<bigint> {
     const { swapRouter: address, token } = this.config;
     const weth = await this.#pub.readContract({ address, abi: swapAbi, functionName: 'WETH' });
-    const [[swap], gas] = await Promise.all([this.#pub.readContract({ address, abi: swapAbi, functionName: 'getAmountsIn', args: [amount * 10n ** 12n, [weth, token]] }), this.#pub.getGasPrice()]);
+    const [[swap], gas] = await Promise.all([this.#pub.readContract({ address, abi: swapAbi, functionName: 'getAmountsIn', args: [amount * 10n ** 12n, [weth, token]] }), this.#gasPrice()]);
     const need = swap! * 105n / 100n + gas * (viaPool ? 9_000_000n : 3_000_000n);
     const floor = viaPool ? BigInt(Math.round(Number(this.config.pool!.minDepositBNB) * 1e18)) + gas * 5_000_000n : 0n;
     const v = need > floor ? need : floor;
@@ -142,11 +144,16 @@ export class Engine {
   }
   async #fundStep(f: Funding) {
     if (f.step === 'zec' || f.step === 'credit') return this.#zecStep(f);
-    const amount = BigInt(f.amount), gas = await this.#pub.getGasPrice(), balance = (k: 'in' | 'out') => this.#pub.getBalance({ address: this.#account(k, f.salt).address });
+    const amount = BigInt(f.amount), gas = await this.#gasPrice(), balance = (k: 'in' | 'out') => this.#pub.getBalance({ address: this.#account(k, f.salt).address });
     if (f.step === 'send') {
       let refused: Error | undefined;
-      const need = (await this.bnbNeeded(amount, f.via === 'pool')) * 98n / 100n;
-      if (f.practice && (await balance('in')) < need) try { await patiently(async () => { try { await this.client.practiceBnb(this.fundingAddress(f.salt), await this.bnbNeeded(amount, f.via === 'pool')); } catch (e) { if (e instanceof GatewayError && e.status !== 500) refused = e; else throw e; } }); if (refused) throw refused; } catch (e) {
+      if (!f.need || (Date.now() - f.need.at > 1_800_000 && (await patiently(() => balance('in'))) === 0n)) {
+        const wei = String(await patiently(() => this.bnbNeeded(amount, f.via === 'pool')));
+        this.update((s) => { if (s.funding) s.funding.need = { wei, at: Date.now() }; });
+        if (!this.state.funding) return;
+      }
+      const asked = BigInt(this.state.funding!.need!.wei), need = asked * 98n / 100n;
+      if (f.practice && (await balance('in')) < need) try { await patiently(async () => { try { await this.client.practiceBnb(this.fundingAddress(f.salt), asked); } catch (e) { if (e instanceof GatewayError && e.status !== 500) refused = e; else throw e; } }); if (refused) throw refused; } catch (e) {
         // Out of test BNB: the same deposit goes on with BNB from anywhere else.
         this.update((s) => { if (s.funding) s.funding.practice = false; s.notice = short(e); });
       }
@@ -209,7 +216,7 @@ export class Engine {
       if (e.code !== 4902) throw e;
       return wallet.request({ method: 'wallet_addEthereumChain', params: [{ chainId, chainName: this.config.chainId === 97 ? 'BSC Testnet' : 'BNB Smart Chain', rpcUrls: [this.config.rpcUrl], nativeCurrency: this.#chain.nativeCurrency, blockExplorerUrls: [this.config.explorer] }] });
     });
-    await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: this.fundingAddress(f.salt), value: toHex(await this.bnbNeeded(BigInt(f.amount), f.via === 'pool')) }] });
+    await wallet.request({ method: 'eth_sendTransaction', params: [{ from, to: this.fundingAddress(f.salt), value: toHex(BigInt(f.need!.wei)) }] });
   }
   /** Opens the NoirWallet browser extension. It asks the user before it sends anything. */
   async payWithNoir() {
@@ -351,7 +358,7 @@ export class Engine {
   }
   /** Exit gas comes from the BNB left over at the address that funded the Purse. */
   async #send(salt: number, data: Hex, gas: bigint): Promise<Hex> {
-    const gasPrice = await this.#pub.getGasPrice();
+    const gasPrice = await this.#gasPrice();
     for (const kind of ['out', 'in'] as const) {
       const w = this.#wallet(kind, salt);
       if ((await this.#pub.getBalance({ address: w.account.address })) < gas * gasPrice) continue;
