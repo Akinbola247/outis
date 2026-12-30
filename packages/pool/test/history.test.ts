@@ -1,0 +1,13 @@
+import { custom, createPublicClient, toHex, type Hex } from 'viem';
+import { expect, test } from 'vitest';
+import { withHistory, type RawLog } from '../src/history.ts';
+
+const A = `0x${'a1'.repeat(20)}` as Hex, B = `0x${'b2'.repeat(20)}` as Hex, T = (n: number) => toHex(n, { size: 32 });
+const log = (block: number, address: Hex, topics: Hex[]): RawLog => ({ address, topics, data: '0x', blockNumber: toHex(block), blockHash: T(block), logIndex: '0x0', transactionHash: T(block), transactionIndex: '0x0', removed: false });
+const chain = [log(10, A, [T(1)]), log(20, B, [T(1), T(7)]), log(30, A, [T(2), T(7)]), log(105, A, [T(1)])];
+function setup(load: () => RawLog[] = () => chain.slice(0, 3)) {
+  const asked: string[] = [];
+  const rpc = custom({ request: async ({ method, params }: any) => { asked.push(`${method} ${params?.[0]?.fromBlock ? Number(params[0].fromBlock) : ''}`.trim()); return method === 'eth_getLogs' ? chain.filter((l) => Number(l.blockNumber) >= Number(params[0].fromBlock)) : '0x1'; } });
+  const c = createPublicClient({ transport: withHistory(rpc, async () => ({ to: toHex(100), logs: load() })) });
+  return { asked, get: async (f: object) => (await c.request({ method: 'eth_getLogs', params: [f] } as any) as RawLog[]).map((l) => Number(l.blockNumber)), c };
+}
