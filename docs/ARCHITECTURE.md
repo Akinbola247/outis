@@ -75,3 +75,7 @@ The wallet prepares its deposit as usual, but with the gateway as sender, and ge
 - A payment whose memos name two orders is credited to neither, because the wallet reports one total per transaction.
 - Short or late payments count at the current price, and a top-up completes them.
 - The price is the middle of at least three exchanges that agree within 2%.
+
+## What the gateway keeps
+
+One row per spent note: its nullifier, the proof, the next commitment and the day. It is the evidence for cancelling a dishonest exit. Encrypted answers are kept for up to two days so that a retry works. It stores no times and no addresses. A ZEC order also records which deposit it paid for. For credit it keeps a keyed hash of the Google account with the note that got the free credit, card orders with their notes, and encrypted backups.
