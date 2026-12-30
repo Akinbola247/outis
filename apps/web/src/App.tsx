@@ -7,8 +7,9 @@ import { Fund, type Way } from './Fund.tsx';
 import { connect, network } from './net.ts';
 import { Balance, Privacy, Restore, Team } from './pages.tsx';
 import { Progress } from './Progress.tsx';
+import { Tour } from './Tour.tsx';
 import { Dialog, Eye, Google, Icon } from './ui.tsx';
-import { Welcome, type Begin } from './Welcome.tsx';
+import { TEST_MODEL, Welcome, type Begin } from './Welcome.tsx';
 
 type View = 'chat' | 'team' | 'balance' | 'privacy';
 /** Conversations by age, newest first. */
@@ -20,7 +21,7 @@ function byAge(chats: Chats[]) {
 export function App({ engine, first }: { engine: Engine; first?: Begin }) {
   const s = useSyncExternalStore(engine.subscribe, engine.get), net = useSyncExternalStore(network.subscribe, network.get), direct = net.status.route === 'direct';
   const [view, setView] = useState<View>('chat'), [chat, setChat] = useState<string | null>(null), [menu, setMenu] = useState(false), [fund, setFund] = useState<Way | true | null>(null);
-  const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false);
+  const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false), [draft, setDraft] = useState('');
   const start = () => {
     setProblem('');
     connect().then(() => engine.client.info()).then((i) => { setInfo(i); void engine.runFunding(); void engine.credits.run(); void engine.credits.watch(); return engine.sync(); }).catch((e) => setProblem(short(e)));
@@ -31,7 +32,10 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
     else if (b === 'free') engine.credits.start();
     else if (b === 'card') setFund('card');
     else if (b === 'crypto') setFund(engine.config.pool ? 'pool' : 'straight');
-    else b.text().then((t) => { engine.restore(t, 'file'); location.reload(); }).catch((e) => engine.update((x) => { x.notice = e instanceof SyntaxError ? 'That is not an Outis backup file.' : short(e); }));
+    else if ('ask' in b) {
+      // With open credit the question goes out at once. Otherwise it waits in the box until the sign-in is done.
+      if (engine.credits.offer.open) { engine.credits.start(); setChat(engine.ask(b.ask)); } else { setDraft(b.ask); engine.credits.signIn(); }
+    } else b.text().then((t) => { engine.restore(t, 'file'); location.reload(); }).catch((e) => engine.update((x) => { x.notice = e instanceof SyntaxError ? 'That is not an Outis backup file.' : short(e); }));
   };
   useEffect(() => { if (first) begin(first); }, []);
   useEffect(() => { const t = setTimeout(() => void engine.warm(), 4000); return () => clearTimeout(t); }, [engine]);
@@ -44,8 +48,8 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
     <Dialog open={leaving} title="Log out" onClose={() => setLeaving(false)}><LogOut engine={engine} /></Dialog></>;
   const strip = <><Progress engine={engine} net={net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
   // Known from the settings file, so nobody types a secret before seeing it.
-  const warning = (info?.provider ?? engine.config.provider) === 'test' && <p className="strip">Test model: answers are made up and prompts are not private. Don’t type anything secret.</p>;
-  if (isNew) return <>{warning}<Welcome offer={engine.credits.offer} testnet={engine.config.chainId === 97} net={status} onBegin={begin} />{(s.free || s.notice || problem) && <div className="floating">{strip}</div>}{dialogs}</>;
+  const warning = (info?.provider ?? engine.config.provider) === 'test' && <p className="strip">{TEST_MODEL}</p>;
+  if (isNew) return <>{warning}<Welcome offer={engine.credits.offer} testnet={engine.config.chainId === 97} test={engine.config.provider === 'test'} proof={engine.config.proof} explorer={engine.config.explorer} net={status} onBegin={begin} />{(s.free || s.notice || problem) && <div className="floating">{strip}</div>}{dialogs}</>;
   const item = (v: View, icon: 'team' | 'shield', name: string, extra?: string) => <button className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={icon} />{name}{extra && <span>{extra}</span>}</button>;
   return (
     <div className={`app${menu ? ' menu' : ''}`}>
@@ -56,6 +60,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
         <div className="chats">{byAge(s.chats).map(([age, list]) => <section key={age}><h2>{age}</h2><ul>{list.map((c) => <li key={c.id} className={view === 'chat' && chat === c.id ? 'on' : ''}><button onClick={() => go('chat', c.id)}>{c.title}</button>
           <button className="remove" aria-label={`Delete ${c.title}`} disabled={s.asking?.chat === c.id} onClick={() => { engine.deleteChat(c.id); if (chat === c.id) setChat(null); }}><Icon name="close" /></button></li>)}</ul></section>)}
           {!s.chats.length && <p className="note">Your chats will appear here. They stay in this browser, and we have no copy.</p>}</div>
+        {!holder && <Tour engine={engine} go={(v) => go(v)} onFund={() => { setMenu(false); setFund(engine.config.pool ? 'pool' : 'straight'); }} />}
         {engine.credits.offer.google && !holder && !s.google && s.free?.step !== 'google' && !s.free?.token && <div className="keep"><p><b>You’re not signed in</b>Sign in to save your balance and use it on other devices.</p><button className="google" onClick={() => engine.credits.signIn()}><Google />Continue with Google</button></div>}
         <footer>{holder ? <div className="purse"><span>{s.name || 'Your Allowance'}</span><b>{usd(engine.balance)}</b></div>
           : <><button className={`purse${view === 'balance' ? ' on' : ''}`} onClick={() => go('balance')}><span>Balance{engine.needsBackup && <small>Back it up</small>}</span><b>{usd(engine.balance)}</b></button><button onClick={() => setFund(true)}>{s.funding ? 'Funding…' : 'Add funds'}</button></>}
@@ -65,9 +70,9 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
       <main>
         <header className="bar"><button className="icon-only" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button><Eye size={30} /><b>{usd(engine.balance)}</b></header>
         {warning}
-        {view === 'chat' ? <Chat engine={engine} chat={chat} setChat={(c) => go('chat', c)} info={info} net={status} strip={strip} onFund={() => setFund(true)} onPrivacy={() => go('privacy')} />
+        {view === 'chat' ? <Chat engine={engine} chat={chat} draft={draft} setChat={(c) => go('chat', c)} info={info} net={status} status={net.status} strip={strip} onFund={() => setFund(true)} onPrivacy={() => go('privacy')} />
           : <>{(s.funding || problem) && <div className="floating">{strip}</div>}{view === 'team' ? <Team engine={engine} hold={info?.models.map((m) => BigInt(m.cap)).reduce((a, b) => (a < b ? a : b))} /> : view === 'balance' ? <Balance engine={engine} onFund={() => setFund(true)} />
-            : <Privacy engine={engine} flows={net.flows} detail={net.status.detail} direct={direct} />}</>}
+            : <Privacy engine={engine} flows={net.flows} status={net.status} test={(info?.provider ?? engine.config.provider) === 'test'} direct={direct} />}</>}
       </main>
       {dialogs}
     </div>
