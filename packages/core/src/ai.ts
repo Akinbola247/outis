@@ -9,10 +9,13 @@ import type { OutisClient, Paid } from './client.ts';
 import { costOf, MAX_OUTPUT, type Model, type Usage } from './wire.ts';
 
 export interface Message { role: 'system' | 'user' | 'assistant'; content: string }
+/** What the gateway was given for one answer, taken from the request itself. */
+export interface Sent { nullifier: string; bytes: number; /** The start of the question as it travelled. */ question: string; /** True if the question left as readable text, as it does with the test model. */ readable: boolean }
 export interface Receipt {
   model: string; id: string; usage: Usage; cost: string; held: string; refund: string;
   /** `hardware`: signed by the attested machine that ran the model. `test`: the local stand-in, which proves nothing. */
   signedBy: 'hardware' | 'test'; signer: string; requestHash: string; responseHash: string; checkedAt: number;
+  sent?: Sent;
 }
 export interface Reply { text: string; note: Note; receipt: Receipt }
 export class CallFailed extends Error {
@@ -28,6 +31,11 @@ export function checkBill(model: Model, paid: Paid): Usage {
   return { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens };
 }
 
+/** Looks at the request that really left, instead of repeating what should have happened. */
+export function whatWasSent(body: string, nullifier: string, asked: string): Sent {
+  const q = JSON.parse(body).messages?.at?.(-1)?.content, question = typeof q === 'string' ? q : body;
+  return { nullifier, bytes: new TextEncoder().encode(body).length, question: question.slice(0, 160), readable: question === asked || (asked.length > 11 && body.includes(JSON.stringify(asked).slice(1, -1))) };
+}
 const post = (i: RequestInfo | URL, o?: RequestInit) => new Request(i, o);
 /**
  * Routes one page's global `fetch` through `transport`, and turns model requests into paid ones.
@@ -35,7 +43,7 @@ const post = (i: RequestInfo | URL, o?: RequestInit) => new Request(i, o);
  */
 export class PrivateAI {
   readonly #client: OutisClient; readonly #near: InferenceClient; readonly #base: string;
-  #job?: { purse: Purse; paid?: Paid };
+  #job?: { purse: Purse; paid?: Paid; body?: string };
   #queue: Promise<unknown> = Promise.resolve();
   constructor(client: OutisClient) {
     this.#client = client;
@@ -52,6 +60,7 @@ export class PrivateAI {
       const q = post(input, init), headers: Record<string, string> = {};
       q.headers.forEach((v, k) => { if (k !== 'authorization') headers[k] = v; });
       const body = await q.text(), model = JSON.parse(body).model as string;
+      job.body = body;
       job.paid = await this.#client.pay(job.purse.get(), model, headers, body);
       await job.purse.set(job.paid.note);
       const u = job.paid.upstream;
@@ -72,7 +81,7 @@ export class PrivateAI {
   }
   async #ask(purse: Purse, modelId: string, messages: Message[], max_tokens: number): Promise<Reply> {
     const [info, model] = await Promise.all([this.#client.info(), this.#client.model(modelId)]);
-    const job: { purse: Purse; paid?: Paid } = (this.#job = { purse });
+    const job: { purse: Purse; paid?: Paid; body?: string } = (this.#job = { purse });
     try {
       const { text, id, signer } = info.provider === 'near'
         ? await this.#hardware(modelId, messages, max_tokens) : await this.#test(info.testSigner!, modelId, messages, max_tokens);
@@ -80,6 +89,7 @@ export class PrivateAI {
       return { text, note: paid.note, receipt: {
         model: modelId, id, usage, cost: paid.cost.toString(), held: paid.cmax.toString(), refund: paid.refund.toString(),
         signedBy: info.provider === 'near' ? 'hardware' : 'test', signer, requestHash: this.#hash, responseHash: sha256Hex(paid.upstream.body), checkedAt: Date.now(),
+        sent: whatWasSent(job.body!, paid.nullifier, messages.at(-1)!.content),
       } };
     } catch (e) {
       if (job.paid) throw new CallFailed((e as Error).message, job.paid.note, job.paid.cost);
