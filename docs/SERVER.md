@@ -16,3 +16,17 @@ curl https://your-app.fly.dev/v1/health
 For mainnet, set `OUTIS_NETWORK = "bsc-mainnet"` in `fly.toml`, use a new app with new keys, and leave out `POSTMAN_KEY` and `RELAYER_KEY`. Read [MAINNET.md](MAINNET.md) first.
 
 `data/zcash-owner-*` can spend your ZEC. It never goes on the server, and neither the image nor the commands above include it.
+
+## Sign-in and cards
+
+Both are optional. Each appears in the app as soon as its setting is on the server.
+
+**Continue with Google.** In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of type *Web application*. Add `https://your-app.fly.dev` as an authorised redirect URI, with no slash at the end. On the *Audience* page, publish the app, or only the test users you list can sign in. There is no secret to copy, and Outis asks for `openid` only, so Google shares no name or email address.
+
+**Cards.** In [Stripe](https://dashboard.stripe.com/apikeys), create a restricted key that can write *Checkout Sessions* and nothing else. Use a test key on testnet; the server refuses a live one there, and refuses a test key on mainnet.
+
+```bash
+fly secrets set GOOGLE_CLIENT_ID=... STRIPE_SECRET_KEY=... --app your-app
+```
+
+`PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day.
