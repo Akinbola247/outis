@@ -341,7 +341,12 @@ test('practice BNB goes once to each address, a few times a day, and never in la
   await expect(client.practiceBnb('0x12', value)).rejects.toThrow('not a BNB Chain address');
   await Promise.all([client.practiceBnb(to(1), value), client.practiceBnb(to(1), value)]);
   expect(await has(to(1))).toBe(value);
+  // The RPC server refuses one good transaction.
+  const wallet = gw.vault.wallet as { sendTransaction: unknown }, real = wallet.sendTransaction; let refused = 0; gw.vault.retryMs = 50;
+  wallet.sendTransaction = (...a: unknown[]) => { if (!refused++) throw new Error('Transaction creation failed.'); return (real as (...x: unknown[]) => unknown)(...a); };
   await client.practiceBnb(to(2), value);
+  wallet.sendTransaction = real;
+  expect([refused, await has(to(2))]).toEqual([2, value]);
   await expect(client.practiceBnb(to(3), value)).rejects.toThrow('all been given out');
   expect(await has(to(3))).toBe(0n);
 }, 30_000);
