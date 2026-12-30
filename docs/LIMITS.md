@@ -15,3 +15,5 @@
 **Google and Stripe know you are a customer.** They learn that you use Outis and when you signed in or paid. They learn nothing about your questions.
 
 **Credit is a promise, not a deposit.** Money from a card and free credit can be spent, but not withdrawn from the contract. If Outis disappears, it is gone. Crypto deposits do not have this problem.
+
+**A backup is as strong as its passphrase.** We store it encrypted. Someone who stole our database could try passphrases against it.
