@@ -13,3 +13,5 @@
 **We suggest the way out of the mixnet.** Our server lists Nym exits that work, and the wallet tries those first. An exit sees that somebody reached Outis, never who. That is no more than we see ourselves, but you are trusting our list to be honest.
 
 **Google and Stripe know you are a customer.** They learn that you use Outis and when you signed in or paid. They learn nothing about your questions.
+
+**Credit is a promise, not a deposit.** Money from a card and free credit can be spent, but not withdrawn from the contract. If Outis disappears, it is gone. Crypto deposits do not have this problem.
