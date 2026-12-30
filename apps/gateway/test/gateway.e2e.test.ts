@@ -156,3 +156,15 @@ test('an Allowance spends, and the Purse sees the total but not the questions', 
   expect([seen.spent, seen.calls, s.rest.bal]).toEqual([BigInt(a.receipt.cost), 1, 7n * U]);
   await expect(ai.ask(purse(f.note), MODEL, [{ role: 'user', content: 'x' }])).rejects.toThrow('already used');
 }, 60_000);
+
+test('the gateway cancels a dishonest exit by itself and leaves an honest one alone', async () => {
+  const f = await fund(), p = purse(f.note);
+  await ask(p, 'hello');
+  const bad = await exit(f.note, f.owner);
+  expect(await until(async () => !(await isOpen(bad)))).toBe(true);
+  expect(await until(async () => logs.some((l) => l.startsWith('Cancelled a dishonest exit')))).toBe(true); // logged just after the receipt
+  const good = await exit(p.n, f.owner);
+  await new Promise((r) => setTimeout(r, 1000));
+  expect(await isOpen(good)).toBe(true);
+  await expect(ask(p, 'spend while leaving')).rejects.toThrow('cashed out');
+}, 60_000);
