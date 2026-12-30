@@ -13,10 +13,12 @@ export { micro, money, short, usd };
 export interface Config {
   network: string; chainId: number; rpcUrl: string; explorer: string; vault: Address; funder: Address; swapRouter: Address; token: Address; testToken: boolean; window: number;
   gatewayUrl: string; pool: (PoolConfig & { minDepositBNB: string; official: boolean }) | null; faucet: string | null; credit?: CreditInfo; /** Nym exits our server found working lately. */ exits?: string[]; provider?: 'near' | 'test';
+  /** Test network only: our server hands out test BNB for a $1 run. */ practice?: boolean; /** Transactions anyone can look up. */ proof?: Proven[];
 }
+export interface Proven { what: string; hash: Hex }
 export type Via = 'pool' | 'straight' | 'zec';
 export type Step = 'send' | 'zec' | 'credit' | 'pool' | 'approval' | 'withdraw' | 'deposit' | 'claim' | 'done';
-export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; error?: string; /** When the current step began. */ since?: number }
+export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; error?: string; /** When the current step began. */ since?: number; /** Paid with test BNB from our server. */ practice?: boolean }
 export interface Purse { salt: number; start: string; note: Stored; expiry: number }
 export interface Allowance { id: string; name: string; start: Stored; limit: string; spent: string; calls: number; takenBack?: boolean }
 export interface Exit { nullifier: string; balance: string; to: Address; readyAt: number; salt: number; startTx: Hex; doneTx?: Hex; cancelled?: boolean }
@@ -31,6 +33,7 @@ export interface State {
   /** Signed in with Google at least once. */ google?: boolean;
   /** This Google account already had its credit. It may have a backup to restore. */ offered?: { backup: string | null; credited?: boolean };
   /** What the newest backup covers. */ saved?: { how: 'file' | 'google'; mark: string[] };
+  /** What the getting-started list cannot tell from the rest. */ tour?: { checked?: boolean; /** Funded through Privacy Pools or with shielded ZEC. */ private?: boolean; hidden?: boolean };
   notice?: string; chats: Chat[]; asking: { chat: string; stage: Stage; since: number } | null;
 }
 const ROOM = MAX_BODY / 2 - 8192, size = (t: string) => new TextEncoder().encode(t).length;
@@ -69,7 +72,7 @@ export class Engine {
     }, this.prover);
     this.ai = new PrivateAI(this.client);
     const p = config.pool;
-    nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [config.rpcUrl, 'BNB Chain'],
+    nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [`${config.gatewayUrl}/v1/seen`, 'Address check'], [`${config.gatewayUrl}/v1/practice`, 'Test BNB'], [config.rpcUrl, 'BNB Chain'],
       ['https://api.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://certificates.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://nras', 'Hardware proof (NVIDIA)'],
       ...(p ? [[p.aspUrl, 'Privacy Pools approval'], [p.relayerUrl, 'Privacy Pools relayer']] as [string, string][] : [])]);
     connectWith({ exits: config.exits ?? [], test: `${config.gatewayUrl}/v1/info` });
@@ -110,8 +113,8 @@ export class Engine {
   }
 
   // ── Fund ──
-  startFunding(amount: bigint, via: Via) {
-    this.update((s) => { s.funding = { salt: s.nextSalt++, amount: String(amount), via, step: via === 'zec' ? 'zec' : 'send', txs: [], since: Date.now() }; });
+  startFunding(amount: bigint, via: Via, practice = false) {
+    this.update((s) => { s.funding = { salt: s.nextSalt++, amount: String(amount), via, step: via === 'zec' ? 'zec' : 'send', txs: [], since: Date.now(), practice }; });
     void this.runFunding();
   }
   cancelFunding() { this.update((s) => { if (s.funding?.step === 'send' || (s.funding?.step === 'zec' && !Number(s.funding.order?.received))) s.funding = null; }); }
@@ -138,6 +141,10 @@ export class Engine {
     const amount = BigInt(f.amount), gas = await this.#pub.getGasPrice(), balance = (k: 'in' | 'out') => this.#pub.getBalance({ address: this.#account(k, f.salt).address });
     if (f.step === 'send') {
       const need = (await this.bnbNeeded(amount, f.via === 'pool')) * 98n / 100n;
+      if (f.practice && (await balance('in')) < need) try { await this.client.practiceBnb(this.fundingAddress(f.salt), await this.bnbNeeded(amount, f.via === 'pool')); } catch (e) {
+        // Out of test BNB: the same deposit goes on with BNB from anywhere else.
+        this.update((s) => { if (s.funding) s.funding.practice = false; s.notice = short(e); });
+      }
       while (this.state.funding && (await balance('in')) < need) await sleep(3000);
       if (this.state.funding) this.#next(f.via === 'pool' ? 'pool' : 'deposit');
     } else if (f.step === 'pool') {
@@ -166,7 +173,7 @@ export class Engine {
     } else {
       const first = await this.#firstNote(f), note = await this.client.claim(first), expiry = Number(await this.#sure(() => this.#expiry(first.did)));
       this.addPurse(f.salt, note, expiry);
-      this.update((s) => { s.funding!.step = 'done'; });
+      this.update((s) => { s.funding!.step = 'done'; if (f.via !== 'straight') s.tour = { ...s.tour, private: true }; });
     }
   }
   /** The gateway makes the deposit after the ZEC arrives. `ownerHash` still gives this wallet alone the right to withdraw it. */

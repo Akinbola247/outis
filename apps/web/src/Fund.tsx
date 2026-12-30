@@ -17,7 +17,9 @@ export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: G
   const option = (v: Way, name: string, time: string, text: string) => <label className="option"><input type="radio" name="route" checked={way === v} onChange={() => setWay(v)} /><span><b>{name}</b><em>{time}</em><small>{text}</small></span></label>;
   return (
     <>
-      <fieldset><legend>Amount</legend><div className="choices">{[10n, 25n, 100n].map((n) => <label key={String(n)}><input type="radio" name="amount" checked={amount === n * U} onChange={() => setAmount(n * U)} />${String(n)}</label>)}</div>
+      {engine.config.practice && pool && !f && way !== 'card' && <div className="practice"><p><b>Try the private route with our test BNB</b>We send you enough for $1. It goes through Privacy Pools and comes out at a fresh address, with only a zero-knowledge proof between the two. About 4 minutes, in the background.</p>
+        <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(U, 'pool', true); }}>Start a $1 practice run</button></div>}
+      <fieldset><legend>{engine.config.practice && !f && way !== 'card' ? 'Or bring your own' : 'Amount'}</legend><div className="choices">{[10n, 25n, 100n].map((n) => <label key={String(n)}><input type="radio" name="amount" checked={amount === n * U} onChange={() => setAmount(n * U)} />${String(n)}</label>)}</div>
         <p className="note">Everyone uses the same three amounts, so yours does not stand out.</p></fieldset>
       <fieldset><legend>Pay with</legend>
         {card && option('card', 'Card', 'About 30 seconds', 'You pay on Stripe’s page. We can’t tell which questions a card paid for. This balance can be spent, not withdrawn.')}
@@ -45,13 +47,14 @@ function FundProgress({ engine, f }: { engine: Engine; f: Funding }) {
   useEffect(() => { if (f.step === 'send') engine.bnbNeeded(BigInt(f.amount), f.via === 'pool').then(setNeed).catch(() => {}); }, [f.step]);
   return (
     <>
-      {f.step === 'send' && <div className="send"><p>{need ? <>Send <b>{formatEther(need)} BNB</b> on {engine.config.chainId === 97 ? 'BSC Testnet' : 'BNB Smart Chain'}. It becomes {usd(f.amount)} after network fees.</> : 'Getting today’s price through the mixnet…'}</p>
+      {f.step === 'send' && f.practice && <p>Sending test BNB to a new address in this browser. Nothing for you to do.</p>}
+      {f.step === 'send' && !f.practice && <div className="send"><p>{need ? <>Send <b>{formatEther(need)} BNB</b> on {engine.config.chainId === 97 ? 'BSC Testnet' : 'BNB Smart Chain'}. It becomes {usd(f.amount)} after network fees.</> : 'Getting today’s price through the mixnet…'}</p>
         {need && extension && <button className="primary" disabled={busy} onClick={() => void run(() => engine.payWithWallet())}>{busy ? 'Check your wallet…' : 'Pay from my browser wallet'}</button>}
         {need && <><p className="note">{extension ? 'Or send it yourself to this address:' : 'Send it to this address:'}</p><Copy text={address} /></>}
         <Failed>{error}</Failed>
         {engine.config.faucet && <p className="note">Get free test BNB from the <a href={engine.config.faucet} target="_blank" rel="noreferrer">BNB Chain faucet</a>.</p>}</div>}
       {f.step === 'zec' && <PayZec engine={engine} f={f} />}
-      <ol className="steps">{steps.map((x, i) => <li key={x} className={i < at ? 'past' : i === at ? 'now' : ''}>{STEPS[x]}{i === at && f.since && <time>{clock(now - f.since)}</time>}</li>)}</ol>
+      <ol className="steps">{steps.map((x, i) => <li key={x} className={i < at ? 'past' : i === at ? 'now' : ''}>{x === 'send' && f.practice ? 'Getting test BNB' : STEPS[x]}{i === at && f.since && <time>{clock(now - f.since)}</time>}</li>)}</ol>
       {f.txs.length > 0 && <ul className="txs">{f.txs.map((t) => <li key={t.hash}><Tx engine={engine} hash={t.hash}>{t.label}</Tx></li>)}</ul>}
       {f.error ? <Failed>{f.error} <button className="link" onClick={() => void engine.runFunding()}>Try again</button></Failed> : f.step !== 'send' && f.step !== 'zec' && <p className="note">{left(engine, f, now) > 5 ? `Usually about ${duration(left(engine, f, now))} more. ` : ''}You can close this. It carries on, and picks up again if you reload.</p>}
       {(f.step === 'send' || (f.step === 'zec' && !Number(f.order?.received))) && <button onClick={() => engine.cancelFunding()}>Cancel</button>}

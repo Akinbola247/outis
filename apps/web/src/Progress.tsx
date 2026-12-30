@@ -17,7 +17,7 @@ export function left(e: Engine, f: Funding, now: number): number {
 export function Progress({ engine, net, quiet, onOpen }: { engine: Engine; net: string; quiet: boolean; onOpen: () => void }) {
   const now = useNow(), s = engine.state, f = s.funding, free = quiet && !s.free?.error ? null : s.free, cards = s.cards.filter((c) => c.since && !c.hidden);
   if (!f && !free && !cards.length && !s.notice && !s.offered) return null;
-  const mine = f && (f.step === 'send' || f.step === 'zec'), plan = f ? PLAN[f.via] : [], at = f ? plan.indexOf(f.step) : 0;
+  const mine = f && !f.practice && (f.step === 'send' || f.step === 'zec'), plan = f ? PLAN[f.via] : [], at = f ? plan.indexOf(f.step) : 0;
   return (
     <ul className="progress" aria-live="polite">
       {s.notice && <li><p>{s.notice}</p><button className="link" onClick={() => engine.update((x) => { x.notice = undefined; })}>Dismiss</button></li>}
@@ -29,7 +29,7 @@ export function Progress({ engine, net, quiet, onOpen }: { engine: Engine; net: 
       </li>}
       {cards.map((c) => <li key={c.id}><p>Waiting for your {usd(c.amount)} card payment</p><a href={c.url} target="_blank" rel="noreferrer">Open it again</a><button className="link" onClick={() => engine.credits.hide(c.id)}>Hide</button></li>)}
       {f && <li className={f.error ? 'bad' : ''}>
-        <p>{f.error ? `Adding ${usd(f.amount)} stopped at “${STEPS[f.step]}”. Nothing is lost.` : <>Adding {usd(f.amount)}: {STEPS[f.step][0]!.toLowerCase() + STEPS[f.step].slice(1)}</>}
+        <p>{f.error ? `Adding ${usd(f.amount)} stopped at “${STEPS[f.step]}”. Nothing is lost.` : <>Adding {usd(f.amount)}: {f.step === 'send' && f.practice ? 'getting test BNB' : STEPS[f.step][0]!.toLowerCase() + STEPS[f.step].slice(1)}</>}
           {!f.error && !mine && <small> Step {at + 1} of {plan.length}, {clock(now - (f.since ?? now))}. {left(engine, f, now) > 5 ? `Usually about ${duration(left(engine, f, now))} more.` : 'Almost there.'} You can keep asking.</small>}</p>
         <button className="link" onClick={onOpen}>{f.error ? 'Look' : 'Details'}</button>
         <div className="track"><i style={{ width: `${(100 * at) / plan.length}%` }} /></div>
