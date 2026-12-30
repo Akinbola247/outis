@@ -1,0 +1,50 @@
+/* Bone, ink and bronze. Ink on bone by day, bone on ink at night; bronze marks what is Outis's own. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f2, #101317); --side: light-dark(#eeece5, #0b0d10); --paper: light-dark(#fff, #1a1e24); --line: light-dark(#dcd9cf, #2d333b); --hover: light-dark(#e2dfd5, #1d2228);
+  --ink: light-dark(#0e1116, #efece5); --soft: light-dark(#3b3c3d, #c9c6be); --muted: light-dark(#62605a, #9d9b95); --bronze: light-dark(#b8763e, #d69555); --tint: light-dark(#f2e3d0, #2f261b); --on-tint: light-dark(#5c4327, #e2c6a4);
+  --solid: light-dark(#0e1116, #efece5); --solid-hover: light-dark(#2a313c, #fff); --on-solid: light-dark(#f7f6f2, #0e1116); --bad: light-dark(#a3281c, #f0907f); --bad-tint: light-dark(#f6dcd6, #3a1e1a); --good: light-dark(#3f7d4d, #6fbb80);
+  --shadow: light-dark(0 8px 28px #0e111612, 0 8px 28px #0006);
+  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, .button { cursor: pointer; min-height: 42px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: transparent; transition: background .12s, border-color .12s; }
+.button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+button:hover:not(:disabled), .button:hover { border-color: var(--muted); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.primary { background: var(--solid); border-color: var(--solid); color: var(--on-solid); font-weight: 600; }
+.primary:hover:not(:disabled) { background: var(--solid-hover); border-color: var(--solid-hover); }
+.destroy { background: #a3281c; border-color: #a3281c; color: #fff; font-weight: 600; }
+.google { display: flex; align-items: center; justify-content: center; gap: 12px; background: #fff; border-color: #747775; color: #1f1f1f; font-weight: 600; }
+.google:hover:not(:disabled) { background: #f3f5f8; border-color: #1f1f1f; }
+.link { border: 0; padding: 0; min-height: 0; background: none; text-align: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 2px; cursor: pointer; }
+.link:hover { color: var(--ink); text-decoration-thickness: 2px; }
+.danger { color: var(--bad); }
+.icon { flex: none; }
+.icon-only { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border-color: transparent; }
+.icon-only:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--bronze); outline-offset: 2px; }
+.note { color: var(--muted); font-size: .875rem; }
+.failed { color: var(--bad); }
+.lead { font-size: 1.0625rem; color: var(--soft); max-width: 56ch; }
+input:not([type=radio]), select { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); max-width: 100%; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input[type=radio] { accent-color: var(--ink); margin-top: 4px; align-self: start; }
+label input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+label:has([type=file]:focus-visible) { outline: 2px solid var(--bronze); outline-offset: 2px; }
+summary { cursor: pointer; }
+.eye { color: var(--bronze); flex: none; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
+.brand em { margin-left: auto; font-style: normal; font-size: .8125rem; font-weight: 500; color: var(--muted); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--muted); flex: none; }
+.dot.ready { background: var(--good); } .dot.failed { background: #c4452f; }
+.dot.connecting { background: var(--bronze); animation: wait 1.4s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: .25; } }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: .75rem; line-height: 1.5; }
+.splash { min-height: 100dvh; display: grid; place-items: center; } .splash .eye { animation: wait 1.4s ease-in-out infinite alternate; }
