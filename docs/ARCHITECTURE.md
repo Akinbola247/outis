@@ -55,3 +55,15 @@ A cancelled exit also records the next note onchain. If the operator had withhel
 5. The wallet decrypts the answer, checks the machine's signature over it, recomputes the price from the public price list, and refuses the receipt if anything is off.
 
 If the connection drops, the wallet sends the same payment again and gets the stored answer. If the model fails, the refund is the full hold. Secrets come from a seed, so a wallet that missed an answer recovers its balance with `/v1/recover`.
+
+## Credit: starting in seconds
+
+An onchain deposit takes minutes, so there are two ways to start without one. Both give a normal signed note with deposit id 1, which is not a real deposit: the note spends like any other, but the contract will not pay it out. That also keeps a stolen card from becoming crypto.
+
+**Free credit.** The wallet makes a note and asks Google to sign in the person, with a hash of that note as the nonce. The gateway checks Google's signature, that the token was made for this note, and that the account had no credit before. Then it signs the note. The account is stored as a keyed hash. Google's page opens in its own window, so no Google code runs in the wallet and the mixnet connection stays up.
+
+**Cards.** The wallet prepares a note and gets a Stripe Checkout page for it. The gateway signs the note once Stripe says it is paid. The card number never reaches Outis.
+
+In both cases the gateway knows which note it signed first. It cannot recognise it later, because spending reveals only a nullifier.
+
+**Backup.** The wallet can store its secrets with the Google account, encrypted in the browser with a passphrase (PBKDF2, 600,000 rounds, AES-256-GCM). Signing in on another device gets the ciphertext back.
