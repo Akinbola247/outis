@@ -71,3 +71,31 @@ Each of these was made by the test scripts below. Every step is in [deployments/
 | Privacy Pools v2, our test copy | [0x99a620981658Cb4787D7dB5A907896119d9f2A17](https://testnet.bscscan.com/address/0x99a620981658Cb4787D7dB5A907896119d9f2A17) |
 
 **What is not proven yet:** answers from real attested models need NEAR AI credit, which the demo server does not have. Google sign-in and card payments pass their tests against stand-ins. Nothing runs on mainnet.
+
+## Run it
+
+You need Node 22+, pnpm, [Foundry](https://getfoundry.sh) and about 5 GB of disk.
+
+```bash
+pnpm install
+pnpm keys                                              # prints an address; send it about 0.1 test BNB
+pnpm launch bsc-testnet https://your-gateway-host      # deploys everything and builds the app
+pnpm start bsc-testnet                                 # gateway and app on port 8787
+```
+
+The address has to be public and use HTTPS, because requests arrive from the mixnet. [docs/SERVER.md](docs/SERVER.md) sets up a small always-on server for about $9 a month.
+
+- **Real answers:** set `NEARAI_API_KEY`. Without it, testnet uses a clearly labelled test model.
+- **Continue with Google and card payments:** set `GOOGLE_CLIENT_ID` and `STRIPE_SECRET_KEY`. [docs/SERVER.md](docs/SERVER.md#sign-in-and-cards) shows where they come from. `OPEN_CREDIT=1` gives free credit without a sign-in, on testnet only.
+- **Shielded ZEC:** `pnpm zec:build && pnpm zec:wallet test`, then restart. The gateway gets a viewing key only, so it can see payments but not spend them.
+- **Mainnet:** the same two commands with `bsc-mainnet`. See [docs/MAINNET.md](docs/MAINNET.md).
+
+### On your own machine only
+
+```bash
+anvil --fork-url https://bsc-testnet-rpc.publicnode.com --port 18645    # and send the operator some BNB with cast
+pnpm launch local && pnpm start local
+VITE_DIRECT=1 pnpm web                                                   # http://localhost:5173
+```
+
+`VITE_DIRECT=1` skips the mixnet, which cannot reach localhost. The app says so on screen.
