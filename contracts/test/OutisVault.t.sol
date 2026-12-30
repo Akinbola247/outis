@@ -80,4 +80,15 @@ contract OutisVaultTest is Test {
         v.startExit(d, 4 * U, 5, out, ok);
     }
 
+    function test_exitsNeverExceedDeposit() public {
+        uint64 d = _deposit(10 * U, 1);
+        _deposit(10 * U, 2);
+        v.startExit(d, 7 * U, 5, out, ok);
+        v.startExit(d, 7 * U, 6, out, ok);
+        skip(1 hours);
+        v.finishExit(5);
+        vm.expectRevert(OutisVault.InsufficientDeposit.selector);
+        v.finishExit(6);
+    }
+
 }
