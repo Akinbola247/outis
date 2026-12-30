@@ -33,6 +33,8 @@ const PATHS = {
   wallet: 'M3.500 6.500h13v9.500h-13zm0 0 9.500-3v3m0 4.700h.6', shield: 'm10 2.500 6 2.300v4.700c0 3.800-2.400 6.500-6 8-3.600-1.500-6-4.200-6-8V4.800z',
   team: 'M7.500 9a2.700 2.700 0 1 0 0-5.400 2.700 2.700 0 0 0 0 5.400ZM2.500 16c.3-2.800 2.200-4.400 5-4.400s4.700 1.600 5 4.400M13 3.900a2.600 2.600 0 0 1 0 4.900m1.600 3c1.700.6 2.700 2 2.900 4.200',
   clause: 'M5 2.500h7l3.500 3.500v11.500H5zM8 9h4.500M8 12.500h4.500', notes: 'M4 5h12M4 9h12M4 13h7', code: 'm7 6-4 4 4 4m6-8 4 4-4 4',
+  laptop: 'M4.500 4.500h11v8h-11zM2.500 15.500h15', mix: 'M3 6h2.500l8 8H17M3 14h2.500l2.300-2.300M11.200 8.300 13.500 6H17m-2-2 2 2-2 2m0 4 2 2-2 2', chip: 'M6 6h8v8H6zM8.500 3v3m3-3v3m-3 8v3m3-3v3M3 8.500h3m-3 3h3m8-3h3m-3 3h3',
+  pool: 'M3 7c1.800-1.600 3-1.600 4.700 0s2.900 1.600 4.600 0 2.900-1.600 4.700 0M3 12.500c1.800-1.600 3-1.600 4.700 0s2.900 1.600 4.600 0 2.900-1.600 4.700 0', vault: 'M3.500 4h13v11.500h-13zM10 12.300a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5ZM6 15.500V17m8-1.500V17', check: 'm4.500 10.500 3.500 3.500 7.500-8',
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS }) => <svg className="icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 export const Dot = ({ state, direct }: { state: string; direct: boolean }) => <i className={`dot ${direct ? 'failed' : state}`} />;
