@@ -322,3 +322,15 @@ test('ZEC orders need a valid proof and money to back them', async () => {
   await expect(client.orderZec({ ...z.q, amount: '11000000' })).rejects.toThrow('already exists');
   await expect(orderZec(500n * U)).rejects.toThrow('full right now');
 }, 60_000);
+
+test('ZEC orders pause while the Zcash chain cannot be read, and nothing already paid is lost', async () => {
+  const z = await orderZec();
+  zecDown = true;
+  pay([z.order.memo], BigInt(z.order.zat));
+  await settleDown();
+  expect((await client.zecOrder(z.order.id)).state).toBe('waiting');
+  await expect(orderZec()).rejects.toThrow('cannot read the Zcash chain');
+  zecDown = false;
+  expect(await deposited(z.order.id)).toBe(true);
+  expect((await orderZec()).order.state).toBe('waiting');
+}, 60_000);
