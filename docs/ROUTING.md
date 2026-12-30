@@ -22,3 +22,20 @@ The gateway makes its own direct calls to BNB Chain, NEAR AI, a Zcash server and
 ## The address a server sees
 
 An echo service (`api.ipify.org`) was asked from this machine and from inside the app. **The two addresses were different.** They are not printed here, because one of them is a home address.
+
+## Trying to get around the mixnet
+
+The app replaces `fetch` and removes the other ways out. The page's Content Security Policy then blocks the same things again in the browser itself, so a library that finds another way still gets nowhere. If the mixnet is down, requests fail. They never fall back to a direct connection.
+
+| Attempt from inside the page | Result |
+|---|---|
+| XMLHttpRequest | Blocked |
+| WebRTC | Blocked |
+| EventSource | Blocked |
+| sendBeacon | Blocked |
+| A clean fetch from an iframe | Blocked |
+| An external image | Blocked |
+
+Direct HTTP hosts Chrome saw during the whole run, apart from the app's own: `validator.nymtech.net`.
+
+The policy has to allow `wss:` to any host, because Nym's entry gateways change. Code running inside the page could use that, so the app loads no third-party scripts.
