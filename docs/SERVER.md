@@ -34,3 +34,10 @@ fly secrets set GOOGLE_CLIENT_ID=... STRIPE_SECRET_KEY=... --app your-app
 ## Mixnet exits
 
 When `PUBLIC_URL` is an `https://` address, the server also tests Nym exits, one every half minute, and gives wallets a list of those that carried a request to it in under 14 seconds. Without the list wallets still connect, but have to find a working exit by trying.
+
+## Rules
+
+- **One machine only.** Each gateway remembers which balances were spent. Two of them would each accept the same balance once. Never run `fly scale count 2`, and stop a local gateway before starting the server on the same vault.
+- **Don't leave it off for hours.** Public RPC servers delete old events, some after about six hours. The gateway reads on from where it stopped, so after a longer break it needs an `RPC_URL` that keeps history. The test pool's services find old events by themselves.
+- **Keep the disk.** `/app/data` holds the evidence for cancelling dishonest exits, unfinished card orders and people's encrypted backups. It also holds the test pool's events. Fly takes a snapshot every day. If you move to another machine, stop the old gateway first and take `gateway-*.sqlite` with you.
+- **Watch it.** Point an uptime monitor at `/v1/health`. `"ok": false` means it has not read BNB Chain for two minutes.
