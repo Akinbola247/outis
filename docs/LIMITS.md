@@ -29,3 +29,5 @@
 **Withdraw before the deposit expires.** Afterwards you can still spend the balance, but not withdraw it.
 
 **Your browser holds the money.** Balances are stored unencrypted in this browser. Clear it without a backup and they are gone. The backup file can spend them, so treat it like cash. So is an Allowance link.
+
+**The testnet pool is ours.** We approve every deposit to it and hardly anyone uses it. It shows the flow; it does not hide you.
