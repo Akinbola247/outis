@@ -16,6 +16,22 @@ Teams that handle other people's secrets, such as law firms, clinics and newsroo
 4. **Check.** Your browser verifies the hardware's signature and recomputes the bill. The unused part comes back at once.
 5. **Walk away.** The contract pays out what is left of a crypto deposit, to any address, even if Outis disappears.
 
+## Try it in five minutes
+
+Nothing to install, no wallet and no faucet. The app ticks these off as you go.
+
+1. **Ask.** Press *Ask it as nobody* on the first screen. The first question waits for the mixnet, usually 30 to 90 seconds, and shows where it is. The answer comes with a record of what each party saw, taken from the request that was really sent.
+2. **Test it.** On *Privacy*, compare the address our server sees with and without the mixnet, then let the page try to leak around it. *Save as a report* keeps the results.
+3. **Fund it privately.** *Add funds*, then *Start a $1 practice run*. We supply the test BNB. It goes through Privacy Pools and comes out at a fresh address, in about 4 minutes. Every transaction is linked.
+4. **Give an Allowance.** On *Team*, make a link and open it in a private window. You see what it spends, never what it asks.
+5. **Walk away.** On *Balance*, withdraw what is left to any address. The contract waits 10 minutes on testnet, so that a cheat can be stopped.
+
+| Track | Where to look |
+|---|---|
+| Nym | *Privacy* in the app, and [docs/ROUTING.md](docs/ROUTING.md): every flow, the address comparison, the bypass checks and the latency |
+| Shielded ZEC × NoirWallet | *Add funds*, *Shielded ZEC*: a payment code for any Zcash wallet, or NoirWallet's adapter. [deployments/bsc-testnet.zec.json](deployments/bsc-testnet.zec.json) is a full run with real testnet ZEC |
+| Privacy Pools v2 | The practice run. The SDK makes the deposit, finds the note, proves the withdrawal and sends it through the relayer: [packages/pool](packages/pool/src) |
+
 ## Why not just use ChatGPT or Claude?
 
 For most questions, do. Their models are stronger than the open ones Outis can run, and their apps do more. Outis is for the questions you are not allowed to paste there, or would rather not have on file under your name.
@@ -33,7 +49,7 @@ For most questions, do. Their models are stronger than the open ones Outis can r
 
 | | |
 |---|---|
-| ![A question, its answer and an itemised receipt](docs/walkthrough/answer.png) **Ask.** Every answer comes with a receipt that your browser has checked. | ![The Team page with an Allowance link](docs/walkthrough/team.png) **Share a budget.** The lead sees totals, never questions. |
+| ![An answer, and the record of what each party saw](docs/walkthrough/answer.png) **Ask.** Every answer says who saw what, and carries a bill that your browser has checked. | ![The Team page with an Allowance link](docs/walkthrough/team.png) **Share a budget.** The lead sees totals, never questions. |
 | ![Ways to add funds, with their usual times](docs/walkthrough/funds.png) **Add funds.** Private routes run in the background. | ![The log out window offers to save the balance first](docs/walkthrough/logout.png) **Log out safely.** The balance lives in your browser, so Outis offers to save it first. |
 
 There is no account behind the Google button. Google confirms that you are one person, for the free credit, and can hold on to a backup that only your passphrase opens. Outis never asks for your name or email address.
