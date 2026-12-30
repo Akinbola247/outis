@@ -205,3 +205,17 @@ test('live prices: every offered NEAR model runs in attested hardware', async ()
 // ── Credit. Google's and Stripe's servers are stand-ins; the token checks are real. ──
 const credit = (bal: bigint): Note => ({ seed: newSeed(), did: CREDIT_DID, index: 0, bal });
 const signIn = async (n: Note, sub: string, o = {}) => idToken(sub, googleNonce(wirePoint(commitment(n))), o);
+
+test('a Google account gets one free credit, which buys answers but cannot be withdrawn', async () => {
+  const n = credit(U / 4n), token = await signIn(n, 'alice'), got = await client.freeCredit(n, token);
+  const p = purse(got.note!);
+  await ask(p, 'hello');
+  expect(p.n.bal).toBeLessThan(U / 4n);
+  expect((await client.freeCredit(n, token)).note!.bal).toBe(U / 4n); // a lost answer can be fetched again; the note is already spent
+  expect((await client.sync((await client.freeCredit(n, token)).note!)).note.bal).toBe(p.n.bal);
+  const second = credit(U / 4n);
+  expect((await client.freeCredit(second, await signIn(second, 'alice'))).note).toBeNull();
+  await expect(exit(p.n, 1n)).rejects.toThrow();
+  const rows = JSON.stringify(gw.store.db.prepare('SELECT * FROM credit_accounts').all());
+  expect(rows).not.toContain('alice');
+}, 60_000);
