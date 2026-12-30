@@ -97,3 +97,11 @@ test('a refund the operator kept back is recovered onchain', async () => {
   await send(user(), 'finishExit', [e.nullifier]);
   expect(await cash(to)).toBe(10n * U - 20_000n);
 }, 60_000);
+
+test('full refund when the operator never answers a deposit', async () => {
+  const f = await fund(5n * U), to = newPayee();
+  const e = await startExit(f.unsigned, f.owner, to);
+  await chain.warp(HOUR);
+  await send(user(), 'finishExit', [e.nullifier]);
+  expect(await cash(to)).toBe(5n * U);
+}, 60_000);
