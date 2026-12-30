@@ -6,7 +6,7 @@ export const STEPS: Record<Step, string> = { send: 'Waiting for your BNB', zec: 
   withdraw: 'Withdrawing to a fresh address', deposit: 'Swapping to dollars and depositing', claim: 'Getting the balance signed', done: 'Done' };
 export const PLAN: Record<Via, Step[]> = { pool: ['send', 'pool', 'approval', 'withdraw', 'deposit', 'claim'], straight: ['send', 'deposit', 'claim'], zec: ['zec', 'credit', 'claim'] };
 /** Seconds each step took in runs through the mixnet on testnet. The official pool checks deposits itself, which can take up to an hour. */
-const USUAL: Partial<Record<Step, number>> = { pool: 36, approval: 34, withdraw: 150, deposit: 30, claim: 5, credit: 60 };
+const USUAL: Partial<Record<Step, number>> = { pool: 75, approval: 75, withdraw: 200, deposit: 30, claim: 35, credit: 60 };
 const usual = (e: Engine, s: Step) => (s === 'approval' && e.config.pool?.official ? 3600 : USUAL[s] ?? 0);
 export function left(e: Engine, f: Funding, now: number): number {
   const rest = PLAN[f.via].slice(PLAN[f.via].indexOf(f.step) + 1).reduce((t, s) => t + usual(e, s), 0);
