@@ -10,11 +10,11 @@ import { clock, Copy, duration, Failed, Tx, useAction, useNow } from './ui.tsx';
 
 export type Way = 'card' | Exclude<Via, 'pay'>;
 const U = 1_000_000n;
-export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: GatewayInfo['zcash']; first?: Way; close: () => void }) {
+export function Fund({ engine, connecting, zcash, first, close }: { engine: Engine; /** To the mixnet, for payments. */ connecting: boolean; zcash: GatewayInfo['zcash']; first?: Way; close: () => void }) {
   const f = engine.state.funding, { pool } = engine.config, card = engine.credits.offer.card, was = useRef(false);
   const [amount, setAmount] = useState(10n * U), [way, setWay] = useState<Way>(first ?? (card ? 'card' : pool ? 'pool' : 'straight')), [showCard, setShowCard] = useState(!f);
   useEffect(() => { if (f) was.current = true; else if (was.current) close(); }, [f]);
-  if (f && !showCard) return <><FundProgress engine={engine} f={f} />{card && <button className="link" onClick={() => { setShowCard(true); setWay('card'); }}>In a hurry? Pay by card meanwhile</button>}</>;
+  if (f && !showCard) return <>{connecting && <p className="note">Connecting to the mixnet first. Volunteers run it, so this can take a few minutes.</p>}<FundProgress engine={engine} f={f} />{card && <button className="link" onClick={() => { setShowCard(true); setWay('card'); }}>In a hurry? Pay by card meanwhile</button>}</>;
   const option = (v: Way, name: string, time: string, text: string) => <label className="option"><input type="radio" name="route" checked={way === v} onChange={() => { setWay(v); if (amount === U) setAmount(10n * U); }} /><span><b>{name}</b><em>{time}</em><small>{text}</small></span></label>;
   return (
     <>

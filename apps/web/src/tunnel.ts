@@ -33,36 +33,42 @@ const inTime = <T>(p: Promise<T>, ms: number): Promise<T> => Promise.race([p, ne
 
 /**
  * Exits are run by volunteers, and many answer but carry nothing. So a second attempt starts when the first is slow. Not sooner,
- * and never a third: on a slow line they take bandwidth from each other, and all of them end up late.
+ * and never a third: on a slow line they take bandwidth from each other, and all of them end up late. It does not start either while the
+ * page's other connection is being made. After a few failures the line itself is probably slow, so later attempts get twice the time.
  */
-const NEXT_AFTER = 15_000, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000;
+const NEXT_AFTER = 15_000, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000, PATIENT_FROM = 4;
+/** Attempts under way in this page. */
+let trying = 0;
 /** Connects through whichever exit first brings back `test`. Later exits are chosen from the whole network, in case the list is bad. */
 export function race(exits: string[], test: string, atOnce: number, onStep: (step: 'client' | 'route' | 'reply', attempt: number) => void): Promise<Tunnelled> {
-  const list = [...exits].sort(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32 - 0.5), running = new Set<Attempt>();
+  const list = [...exits].sort(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32 - 0.5), running = new Map<Attempt, () => void>();
   return new Promise((won, lost) => {
     let started = 0, pending = 0, over = false;
     const launch = async () => {
-      if (over || started >= ATTEMPTS || running.size + pending >= atOnce) return;
-      started++;
-      const exit = started <= ATTEMPTS - 3 ? list.splice(list.findIndex((x) => !taken.has(x)), 1).find((x) => !taken.has(x)) : undefined, number = started, step = (s: 'client' | 'route' | 'reply') => { if (!over) onStep(s, number); };
+      const mine = running.size + pending;
+      if (over || started >= ATTEMPTS || mine >= atOnce || (mine && trying >= 2)) return;
+      started++; trying++;
+      let counted = true;
+      const free = () => { if (counted) { counted = false; trying--; } };
+      const exit = started <= ATTEMPTS - 3 ? list.splice(list.findIndex((x) => !taken.has(x)), 1).find((x) => !taken.has(x)) : undefined, number = started, times = number >= PATIENT_FROM ? 2 : 1, step = (s: 'client' | 'route' | 'reply') => { if (!over) onStep(s, number); };
       let a: Attempt | undefined;
       pending++; step('client'); if (exit) taken.add(exit);
       try {
         try { a = await open(!!exit); } finally { pending--; }
         if (over) throw new Error('Another attempt was faster.');
-        running.add(a);
+        running.set(a, free);
         const h = a.handle;
         step('route');
-        await inTime(h.setupMixTunnel({ preferredIpr: exit, clientId: `outis-${crypto.randomUUID()}`, connectTimeoutMs: SETUP, iprAttemptTimeoutMs: 10_000, dnsTimeoutMs: 8_000 }), SETUP);
+        await inTime(h.setupMixTunnel({ preferredIpr: exit, clientId: `outis-${crypto.randomUUID()}`, connectTimeoutMs: SETUP * times, iprAttemptTimeoutMs: 10_000 * times, dnsTimeoutMs: 8_000 * times }), SETUP * times);
         step('reply');
-        const r = await inTime(h.mixFetch(test, { method: 'GET', headers: {} }), CARRY) as { status: number };
+        const r = await inTime(h.mixFetch(test, { method: 'GET', headers: {} }), CARRY * times) as { status: number };
         if (r.status !== 200) throw new Error('No answer.');
         if (over) throw new Error('Another attempt was faster.');
-        over = true; clearInterval(timer); running.delete(a);
-        for (const x of running) x.stop();
+        over = true; clearInterval(timer); running.delete(a); free();
+        for (const [x, freed] of running) { x.stop(); freed(); }
         won({ fetch: through(h), stop: () => { a!.stop(); if (exit) taken.delete(exit); } });
       } catch (e) {
-        a?.stop(); if (a) running.delete(a); if (exit) taken.delete(exit);
+        a?.stop(); if (a) running.delete(a); if (exit) taken.delete(exit); free();
         if (over) return;
         if (started < ATTEMPTS) void launch(); else if (!running.size && !pending) { over = true; clearInterval(timer); lost(e); }
       }

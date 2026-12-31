@@ -50,7 +50,7 @@ export function App({ engine, first, pay, show }: { engine: Engine; first?: Begi
   // Once, right after signing in. It closes by itself when backups are on.
   const ask = !holder && !!s.writer && !s.safe && !s.offered?.backup && !s.later && !s.free && !leaving && !asked && fund === null;
   const dialogs = <>
-    <Dialog open={fund !== null} title={s.funding ? doing(s.funding) : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
+    <Dialog open={fund !== null} title={s.funding ? doing(s.funding) : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} connecting={net.named.state === 'connecting'} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
     <Dialog open={!!s.offered?.backup} title="Welcome back" onClose={() => engine.update((x) => { x.offered = undefined; x.later = true; })}><Restore engine={engine} /></Dialog>
     <Dialog open={ask} title="Never lose your balance" onClose={() => engine.update((x) => { x.later = true; })}><p>You’re signed in. Turn this on once and your balance saves itself from now on, locked so that not even we can open it.</p><Protect engine={engine} /></Dialog>
     <Dialog open={!!asked} title="Pay for somebody" onClose={() => setAsked(undefined)}>{asked && <PayFor engine={engine} {...asked} onPay={() => { setAsked(undefined); setFund(true); }} />}</Dialog>
