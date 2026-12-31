@@ -2,13 +2,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { short, usd, type Engine } from './engine.ts';
 import { hasPasskeys, MIN_PASSPHRASE, NoPasskey } from './safe.ts';
-import { Eye, Failed, Google, Icon, useAction } from './ui.tsx';
+import { Failed, Google, Icon, Mark, useAction } from './ui.tsx';
 
 export function Account({ engine, onBalance, onLogOut }: { engine: Engine; onBalance: () => void; onLogOut: () => void }) {
   const s = engine.state, holder = s.role === 'allowance', google = engine.credits.offer.google && !holder;
   const item = (icon: ReactNode, text: string, f: () => void) => <button popoverTarget="account" popoverTargetAction="hide" onClick={f}>{icon}{text}</button>;
   return <>
-    <button className="who" popoverTarget="account"><i><Eye size={24} /></i><span><b>{holder ? s.name || 'Guest' : 'Nobody'}</b><small>{holder ? 'Using an Allowance' : s.google ? 'Signed in with Google' : 'Not signed in'}</small></span><Icon name="more" /></button>
+    <button className="who" popoverTarget="account"><i><Mark size={24} /></i><span><b>{holder ? s.name || 'Guest' : 'Nobody'}</b><small>{holder ? 'Using an Allowance' : s.google ? 'Signed in with Google' : 'Not signed in'}</small></span><Icon name="more" /></button>
     <div id="account" popover="auto">
       {google && !s.writer && item(<Google />, 'Continue with Google', () => engine.credits.signIn())}
       {!holder && item(<Icon name="wallet" />, 'Balance and backup', onBalance)}

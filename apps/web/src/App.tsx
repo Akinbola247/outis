@@ -8,7 +8,7 @@ import { connect, network } from './net.ts';
 import { Balance, Privacy, Restore, Team } from './pages.tsx';
 import { Progress } from './Progress.tsx';
 import { Tour } from './Tour.tsx';
-import { Dialog, Eye, Google, Icon } from './ui.tsx';
+import { Dialog, Google, Icon, Mark } from './ui.tsx';
 import { closeSignIn } from './SignIn.tsx';
 import { TEST_MODEL, Welcome, type Begin } from './Welcome.tsx';
 
@@ -60,7 +60,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
   return (
     <div className={`app${menu ? ' menu' : ''}`}>
       <aside aria-label="Sidebar">
-        <header className="brand"><Eye /><span>Outis</span>{engine.config.chainId === 97 && <em>Testnet</em>}</header>
+        <header className="brand"><Mark /><span>Outis</span>{engine.config.chainId === 97 && <em>Testnet</em>}</header>
         <button className="new" onClick={() => go('chat')}><Icon name="plus" />New chat</button>
         <nav>{!holder && item('team', 'team', 'Team', s.allowances.filter((a) => !a.takenBack).length ? String(s.allowances.filter((a) => !a.takenBack).length) : undefined)}{item('privacy', 'shield', 'Privacy')}</nav>
         <div className="chats">{byAge(s.chats).map(([age, list]) => <section key={age}><h2>{age}</h2><ul>{list.map((c) => <li key={c.id} className={view === 'chat' && chat === c.id ? 'on' : ''}><button onClick={() => go('chat', c.id)}>{c.title}</button>
@@ -74,7 +74,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
       </aside>
       <button className="shade" aria-label="Close menu" onClick={() => setMenu(false)} />
       <main>
-        <header className="bar"><button className="icon-only" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button><Eye size={30} /><b>{usd(engine.balance)}</b></header>
+        <header className="bar"><button className="icon-only" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button><Mark size={30} /><b>{usd(engine.balance)}</b></header>
         {warning}
         {view === 'chat' ? <Chat engine={engine} chat={chat} draft={draft} setChat={(c) => go('chat', c)} info={info} net={status} status={net.status} strip={strip} onFund={() => setFund(true)} onPrivacy={() => go('privacy')} />
           : <>{(s.funding || problem) && <div className="floating">{strip}</div>}{view === 'team' ? <Team engine={engine} hold={info?.models.map((m) => BigInt(m.cap)).reduce((a, b) => (a < b ? a : b))} /> : view === 'balance' ? <Balance engine={engine} onFund={() => setFund(true)} />

@@ -1,12 +1,12 @@
 // The one idea behind Outis: a question and the money that pays for it take different roads, and meet only as a proof.
 // Used on the first screen, so it must not import any wallet code.
 import { useEffect, useState } from 'react';
-import { clock, Eye, Icon, useNow } from './ui.tsx';
+import { clock, Icon, Mark, useNow } from './ui.tsx';
 
 type Stop = 'you' | 'nym' | 'outis' | 'machine' | 'wallet' | 'pool' | 'vault';
-const STOPS: { id: Stop; name: string; about: string; icon: Parameters<typeof Icon>[0]['name'] | 'eye' }[] = [
+const STOPS: { id: Stop; name: string; about: string; icon: Parameters<typeof Icon>[0]['name'] | 'mark' }[] = [
   { id: 'you', name: 'Your browser', about: 'Seals the question', icon: 'laptop' }, { id: 'nym', name: 'Nym mixnet', about: 'Hides your address', icon: 'mix' },
-  { id: 'outis', name: 'Outis', about: 'Checks the proof', icon: 'eye' }, { id: 'machine', name: 'Sealed machine', about: 'Answers and signs', icon: 'chip' },
+  { id: 'outis', name: 'Outis', about: 'Checks the proof', icon: 'mark' }, { id: 'machine', name: 'Sealed machine', about: 'Answers and signs', icon: 'chip' },
   { id: 'wallet', name: 'Your wallet', about: 'BNB or shielded ZEC', icon: 'wallet' }, { id: 'pool', name: 'Privacy Pools', about: 'Breaks the link', icon: 'pool' }, { id: 'vault', name: 'Vault on BNB Chain', about: 'Holds the deposit', icon: 'vault' },
 ];
 const learns = (test: boolean): Record<Stop, [string, string]> => ({
@@ -25,7 +25,7 @@ export function Paths({ test }: { test: boolean }) {
     <div className="paths">
       <div className="roads" role="group" aria-label="Stops on the way">
         <p className="road q">The question</p><p className="road m">The money</p>
-        {STOPS.map((s) => <button key={s.id} className={`stop ${s.id}`} aria-pressed={at === s.id} onClick={() => setAt(s.id)}>{s.icon === 'eye' ? <Eye size={26} /> : <Icon name={s.icon} />}<span><b>{s.name}</b><small>{s.about}</small></span></button>)}
+        {STOPS.map((s) => <button key={s.id} className={`stop ${s.id}`} aria-pressed={at === s.id} onClick={() => setAt(s.id)}>{s.icon === 'mark' ? <Mark size={26} /> : <Icon name={s.icon} />}<span><b>{s.name}</b><small>{s.about}</small></span></button>)}
         <i className="wire q1" /><i className="wire q2" /><i className="wire q3" /><i className="wire m1" /><i className="wire m2" /><p className="meet"><span>Only a proof crosses: “this balance is real and unspent”</span></p>
       </div>
       <dl className="learns" aria-live="polite"><div><dt>{stop.name} learns</dt><dd>{knows}</dd></div>
@@ -35,7 +35,7 @@ export function Paths({ test }: { test: boolean }) {
 }
 
 export type Leg = 'connect' | 'credit' | 'prepare' | 'answer' | 'check';
-const TRIP = [['Your browser', 'laptop'], ['Nym mixnet', 'mix'], ['Outis', 'eye'], ['Machine', 'chip']] as const;
+const TRIP = [['Your browser', 'laptop'], ['Nym mixnet', 'mix'], ['Outis', 'mark'], ['Machine', 'chip']] as const;
 /** Which stops are lit, and which stretch is moving, at each stage of a question. */
 const AT: Record<Leg, { lit: number; moving: number[]; back?: boolean }> = { connect: { lit: 1, moving: [0] }, credit: { lit: 3, moving: [0, 1] }, prepare: { lit: 1, moving: [] }, answer: { lit: 4, moving: [0, 1, 2] }, check: { lit: 4, moving: [0, 1, 2], back: true } };
 const WHILE = ['Five nodes will carry your question. None of them knows both who you are and where it goes.', 'There is no shortcut: if the mixnet is down, Outis sends nothing.', 'This happens once per visit. Your next question skips it.'];
@@ -49,7 +49,7 @@ export function Trip({ leg, since, step, attempt = 1, test }: { leg: Leg; since:
     answer: test ? 'We see a proof and a question, with no address and no name.' : 'We see a proof and sealed text, with no address and no name.', check: 'Your browser does this itself, so you don’t have to believe us.' }[leg];
   return (
     <div className={`trip${back ? ' back' : ''}`} role="status">
-      <ol aria-hidden="true">{TRIP.map(([name, icon], i) => <li key={name} className={i < lit ? 'lit' : ''}><i>{icon === 'eye' ? <Eye size={24} /> : <Icon name={icon} />}</i><span>{name}</span>{i < 3 && <em className={moving.includes(i) ? 'moving' : ''} />}</li>)}</ol>
+      <ol aria-hidden="true">{TRIP.map(([name, icon], i) => <li key={name} className={i < lit ? 'lit' : ''}><i>{icon === 'mark' ? <Mark size={24} /> : <Icon name={icon} />}</i><span>{name}</span>{i < 3 && <em className={moving.includes(i) ? 'moving' : ''} />}</li>)}</ol>
       <p><b>{say}</b><time>{clock(now - since)}</time></p><p className="note">{more}</p>
     </div>
   );

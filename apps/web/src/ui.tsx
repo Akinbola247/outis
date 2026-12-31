@@ -1,5 +1,5 @@
 // Small shared parts.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Engine } from './engine.ts';
 
 export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
@@ -27,7 +27,10 @@ export function useAction(explain: (e: unknown) => string) {
 }
 export const Failed = ({ children }: { children?: ReactNode }) => (children ? <p className="failed" role="alert">{children}</p> : null);
 export const Tx = ({ engine, hash, children }: { engine: Engine; hash: string; children: ReactNode }) => <a href={`${engine.config.explorer}/tx/${hash}`} target="_blank" rel="noreferrer">{children}</a>;
-export const Eye = ({ size = 38 }: { size?: number }) => <svg className="eye" viewBox="0 0 36 24" width={size} height={size * 25 / 38} aria-hidden="true" fill="currentColor"><path d="M1 4C9 16.800 27 16.800 35 4C27 11 9 11 1 4ZM17.200 15.800h1.600l.6 5.400h-2.800zM9.600 14.100 8.200 13.300 5 17.400 7.500 18.900zM26.400 14.100l1.400-.8 3.200 4.100-2.500 1.500z" /></svg>;
+/** The mark: a name sticker with nothing on it. */
+export const Mark = ({ size = 38 }: { size?: number }) => <svg className="mark" viewBox="-1 -1 38 32" width={size} height={size * 32 / 38} aria-hidden="true"><path transform="rotate(-6 18 15)" fill="currentColor" fillRule="evenodd" d="M6 1h24a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5ZM4.500 11.500v12.500h27v-12.500Z" /></svg>;
+/** The sticker the product is named after: Odysseus told the Cyclops that his name was Outis, which is Greek for nobody. */
+export const Sticker = ({ name, hello = 'Hello', small = 'my name is' }: { name: string; hello?: string; small?: string }) => <span className="sticker" style={{ '--n': Math.max(5.6, name.length), '--h': Math.max(5, hello.length) } as CSSProperties}><b>{hello}</b><small>{small}</small><i>{name}</i></span>;
 const PATHS = {
   plus: 'M10 4v12M4 10h12', menu: 'M3 6h14M3 10h14M3 14h14', more: 'm7 8 3-3 3 3m-6 4 3 3 3-3', close: 'M5.500 5.500l9 9m0-9-9 9', out: 'M8 4H4.500v12H8m4.500-9.500L16 10l-3.500 3.500M16 10H8',
   wallet: 'M3.500 6.500h13v9.500h-13zm0 0 9.500-3v3m0 4.700h.6', shield: 'm10 2.500 6 2.300v4.700c0 3.800-2.400 6.500-6 8-3.600-1.500-6-4.200-6-8V4.800z',
