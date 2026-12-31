@@ -46,10 +46,6 @@ export async function startGateway(s: Settings) {
   };
   const zec = s.zcash && new ZecDesk(store, vault, nodeArtifacts, s.zcash.wallet, await s.zcash.wallet.address(), { price: s.zcash.price, confirmations: s.zcash.confirmations, spreadBps: s.zcash.spreadBps ?? 100n, log });
   const app = createApp({ store, chain: vault, provider: s.provider, signer, artifacts: nodeArtifacts, models, info, log, pool: s.pool, zec: zec ?? undefined, credit, practice, aiPerDay: s.aiPerDay });
-  // Collects the vendors' records before anyone needs them. The first time takes up to half a minute, because AMD limits how fast it answers.
-  const collect = async () => { for (const m of models) await app.request(`/ai/v1/attestation/report?${new URLSearchParams({ model: m.id, provider: 'near', signing_algo: 'ed25519', nonce: randomBytes(32).toString('hex'), packed: '1' })}`); };
-  const again = s.provider.kind === 'near' ? setInterval(() => void collect(), 61 * 60_000) : undefined;
-  if (again) void collect();
   if (s.web) {
     const web = s.web, exits = async (): Promise<{ address: string; node: unknown }[]> => { try { return JSON.parse(await readFile(s.exitsFile!, 'utf8')).filter((x: { node?: unknown }) => x.node); } catch { return []; } };
     // The same for every visitor, so the first screen can show what is on offer before the mixnet is up.
@@ -61,6 +57,10 @@ export async function startGateway(s: Settings) {
     app.use('*', serveStatic({ root: web, precompressed: true }));
   }
   const server = serve({ fetch: app.fetch, port: s.port, hostname: s.host ?? '127.0.0.1' });
+  // Collects the vendors' records before anyone needs them. The first time takes up to half a minute, because AMD limits how fast it answers.
+  const collect = () => (async () => { for (const m of models) await app.request(`/ai/v1/attestation/report?${new URLSearchParams({ model: m.id, provider: 'near', signing_algo: 'ed25519', nonce: randomBytes(32).toString('hex'), packed: '1' })}`); })().catch((e) => log(`Could not collect hardware evidence yet: ${e.message}`));
+  const again = s.provider.kind === 'near' ? setInterval(collect, 61 * 60_000) : undefined;
+  if (again) void collect(); // only now: the app takes no more routes after its first request
   const stopWatch = vault.start(s.scanMs), stopZec = zec?.start(s.zcash!.pollMs), forget = setInterval(() => store.forgetAnswers(), 3_600_000);
   return { app, info, store, vault, zec, stop: () => { stopWatch(); stopZec?.(); clearInterval(forget); clearInterval(again); server.close(); store.db.close(); } };
 }

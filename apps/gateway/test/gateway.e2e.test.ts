@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Address } from 'viem';
-import { CallFailed, commitment, costOf, createProver, CREDIT_DID, googleNonce, MAX_BODY, newSeed, NoteSigner, nullifier, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue,
+import { CallFailed, commitment, costOf, createProver, CREDIT_DID, googleNonce, MAX_BODY, newSeed, NoteSigner, nullifier, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue, sha256Hex,
   proveSpend, testUsdAbi, wirePoint, toSolidity, vaultAbi, wireSpend, type Note } from '@outis/core';
 import { nodeArtifacts } from '@outis/core/node';
 import { deployContract, deployVault } from '../../../scripts/lib/deploy.ts';
@@ -209,6 +209,16 @@ test('a call cut off by a crash is refunded in full', async () => {
   expect((await client.sync(f.note)).note.bal).toBe(10n * U);
 }, 60_000);
 
+test('starts with real models and a web app, and collects their hardware records', async () => {
+  const asked: string[] = [], dir = mkdtempSync(join(tmpdir(), 'outis-web-')); writeFileSync(join(dir, 'config.json'), '{}');
+  const near = { ...provider, kind: 'near' as const, evidence: async (path: string, query: string) => { asked.push(`${path}?${query}`); return { status: 200, contentType: 'application/json', body: '{}' }; } };
+  const g = await startGateway({ port: 18789, database: ':memory:', rpcUrl: 'http://127.0.0.1:18546', chainId: 31337, vault, funder: null, fromBlock: 0n, operatorKey: OP_KEY, noteSigningKey: secret, provider: near, scanMs: 1000, zcash: null, web: dir, exitsFile: join(dir, 'none.json'), log: () => {} });
+  try {
+    expect((await (await realFetch('http://127.0.0.1:18789/config.json')).json() as any).provider).toBe('near');
+    expect(await until(async () => asked.some((x) => x.startsWith('/attestation/report?') && !x.includes('packed')))).toBe(true);
+  } finally { g.stop(); rmSync(dir, { recursive: true }); }
+}, 30_000);
+
 test('live prices: every offered NEAR model runs in attested hardware', async () => {
   const models = await nearProvider('unused', ['z-ai/glm-5.3-flash', 'deepseek-ai/DeepSeek-V4.1-Flash-1214'], 1000).models();
   console.log(models.map((m) => `${m.id} cap $${Number(m.cap) / 1e6}`).join('\n'));
@@ -217,17 +227,19 @@ test('live prices: every offered NEAR model runs in attested hardware', async ()
 
 // ── Credit. Google's and Stripe's servers are stand-ins; the token checks are real. ──
 const credit = (bal: bigint): Note => ({ seed: newSeed(), did: CREDIT_DID, index: 0, bal });
-const signIn = async (n: Note, sub: string, o = {}) => idToken(sub, googleNonce(wirePoint(commitment(n))), o);
+const W1 = newSeed(), W2 = newSeed();
+const signIn = async (n: Note, sub: string, o = {}, writer = W1) => idToken(sub, googleNonce(wirePoint(commitment(n)), sha256Hex(writer)), o);
+const claim = (n: Note, token?: string, writer = W1) => client.freeCredit(n, token, writer);
 
 test('a Google account gets one free credit, which buys answers but cannot be withdrawn', async () => {
-  const n = credit(U / 4n), token = await signIn(n, 'alice'), got = await client.freeCredit(n, token);
+  const n = credit(U / 4n), token = await signIn(n, 'alice'), got = await claim(n, token);
   const p = purse(got.note!);
   await ask(p, 'hello');
   expect(p.n.bal).toBeLessThan(U / 4n);
-  expect((await client.freeCredit(n, token)).note!.bal).toBe(U / 4n); // a lost answer can be fetched again; the note is already spent
-  expect((await client.sync((await client.freeCredit(n, token)).note!)).note.bal).toBe(p.n.bal);
+  expect((await claim(n, token)).note!.bal).toBe(U / 4n); // a lost answer can be fetched again; the note is already spent
+  expect((await client.sync((await claim(n, token)).note!)).note.bal).toBe(p.n.bal);
   const second = credit(U / 4n);
-  expect((await client.freeCredit(second, await signIn(second, 'alice'))).note).toBeNull();
+  expect((await claim(second, await signIn(second, 'alice'))).note).toBeNull();
   await expect(exit(p.n, 1n)).rejects.toThrow();
   const rows = JSON.stringify(gw.store.db.prepare('SELECT * FROM credit_accounts').all());
   expect(rows).not.toContain('alice');
@@ -235,29 +247,41 @@ test('a Google account gets one free credit, which buys answers but cannot be wi
 
 test('sign-ins that Google did not make for this note are refused', async () => {
   const n = credit(U / 4n), other = await generateKeyPair('RS256');
-  const bad = [undefined, 'x', await signIn(credit(U / 4n), 'bob'), await signIn(n, 'bob', { aud: 'someone-else' }), await signIn(n, 'bob', { iss: 'https://evil.test' }), await signIn(n, 'bob', { exp: '-1m' }), await signIn(n, 'bob', { key: other.privateKey })];
-  for (const t of bad) await expect(client.freeCredit(n, t)).rejects.toMatchObject({ status: 401 });
+  const bad = [undefined, 'x', await signIn(credit(U / 4n), 'bob'), await signIn(n, 'bob', { aud: 'someone-else' }), await signIn(n, 'bob', { iss: 'https://evil.test' }), await signIn(n, 'bob', { exp: '-1m' }), await signIn(n, 'bob', { key: other.privateKey }), await signIn(n, 'bob', {}, W2)];
+  for (const t of bad) await expect(claim(n, t)).rejects.toMatchObject({ status: 401 });
   const rich = credit(100n * U);
-  await expect(client.freeCredit(rich, await signIn(rich, 'bob'))).rejects.toThrow('not the free credit');
-  expect((await client.freeCredit(n, await signIn(n, 'bob'))).note).not.toBeNull(); // the account was not used up by the failed tries
+  await expect(claim(rich, await signIn(rich, 'bob'))).rejects.toThrow('not the free credit');
+  expect((await claim(n, await signIn(n, 'bob'))).note).not.toBeNull(); // the account was not used up by the failed tries
 }, 60_000);
 
 test('free credit has a daily limit, even when many ask at once', async () => {
-  const r = await Promise.allSettled(Array.from({ length: 6 }, async (_, i) => { const n = credit(U / 4n); return client.freeCredit(n, await signIn(n, `crowd${i}`)); }));
+  const r = await Promise.allSettled(Array.from({ length: 6 }, async (_, i) => { const n = credit(U / 4n); return claim(n, await signIn(n, `crowd${i}`)); }));
   const given = (gw.store.db.prepare('SELECT count(*) n FROM credit_accounts WHERE note IS NOT NULL').get() as any).n;
   expect(given).toBe(5);
-  expect(r.some((x) => x.status === 'rejected' && /given out/.test(x.reason.message))).toBe(true);
+  const none = r.flatMap((x) => (x.status === 'fulfilled' && !x.value.note ? [x.value] : []));
+  expect(none.length).toBeGreaterThan(0);
+  expect(none.every((x) => x.full)).toBe(true); // signed in all the same, so their balance can still be saved
 }, 60_000);
 
-test('an encrypted backup comes back when the same account signs in elsewhere', async () => {
-  const save = async (text: string, sub: string) => client.saveBackup(text, await idToken(sub, googleNonce(text)));
-  await save('v1.sealed', 'alice');
-  await expect(client.saveBackup('v1.other', await idToken('alice', googleNonce('v1.sealed')))).rejects.toMatchObject({ status: 401 });
-  const n = credit(U / 4n), r = await client.freeCredit(n, await signIn(n, 'alice'));
-  expect(r).toEqual({ note: null, backup: 'v1.sealed' });
-  // Someone who saved a wallet but never had the credit gets the wallet back even when today's credit has run out.
-  await save('v1.late', 'zoe'); const m = credit(U / 4n);
-  expect(await client.freeCredit(m, await signIn(m, 'zoe'))).toEqual({ note: null, backup: 'v1.late' });
+test('a signed-in browser saves backups by itself, and another device gets them', async () => {
+  const signInOn = async (writer: string, sub: string) => { const n = credit(U / 4n); return claim(n, await signIn(n, sub, {}, writer), writer); };
+  const save = (writer: string, backup: string, base: string | null, replace = false) => client.saveBackup({ writer, backup, base, replace });
+  await expect(save(newSeed(), 'v1.a.b.c', null)).rejects.toMatchObject({ status: 401 });
+  const a = newSeed(), b = newSeed(), c = newSeed();
+  await signInOn(a, 'alice');
+  expect(await save(a, 'one', null)).toEqual({ saved: true, current: 'one' });
+  expect((await save(a, 'one', null)).saved).toBe(true); // a lost answer, sent again
+  expect(await signInOn(b, 'alice')).toEqual({ note: null, full: false, backup: 'one' });
+  expect((await save(b, 'two', sha256Hex('one'))).saved).toBe(true);
+  expect(await save(a, 'three', sha256Hex('one'))).toEqual({ saved: false, current: 'two' }); // it has not seen the other device's money yet
+  expect((await save(a, 'three', sha256Hex('two'))).saved).toBe(true);
+  expect((await save(b, 'fresh', null, true)).saved).toBe(true);
+  // Someone else's sign-in reaches only their own backup, also when today's credit has run out.
+  expect(await signInOn(c, 'zoe')).toEqual({ note: null, full: true, backup: null });
+  await save(c, 'late', null);
+  expect((await signInOn(newSeed(), 'zoe')).backup).toBe('late');
+  expect((await signInOn(newSeed(), 'alice')).backup).toBe('fresh');
+  expect(JSON.stringify(gw.store.db.prepare('SELECT * FROM backup_writers').all())).not.toContain(a);
 }, 60_000);
 
 test('a card payment becomes credit once, and only after Stripe says it is paid', async () => {
