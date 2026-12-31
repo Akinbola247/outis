@@ -4,6 +4,7 @@
 import { InferenceClient } from '@nearai/inference-sdk';
 import { recoverMessageAddress } from 'viem';
 import { sha256Hex } from './curve.ts';
+import { EvidenceDesk, VENDORS, type VendorKeys } from './evidence.ts';
 import type { Note } from './notes.ts';
 import type { OutisClient, Paid } from './client.ts';
 import { costOf, MAX_OUTPUT, type Model, type Usage } from './wire.ts';
@@ -47,10 +48,11 @@ const post = (i: RequestInfo | URL, o?: RequestInit) => new Request(i, o);
  * Replacing the global means no library can send traffic around the mixnet.
  */
 export class PrivateAI {
-  readonly #client: OutisClient; readonly #near: InferenceClient; readonly #base: string;
+  readonly #client: OutisClient; readonly #near: InferenceClient; readonly #base: string; readonly #evidence: EvidenceDesk;
   #job?: { purse: Purse; paid?: Paid; body?: string };
   #queue: Promise<unknown> = Promise.resolve();
-  constructor(client: OutisClient) {
+  constructor(client: OutisClient, /** NVIDIA's signing keys, shipped with the app. Without them they are fetched from NVIDIA. */ keys?: () => Promise<VendorKeys>) {
+    this.#evidence = new EvidenceDesk(keys);
     this.#client = client;
     this.#base = `${client.url}/ai/v1`;
     this.#near = new InferenceClient({ baseUrl: this.#base, apiKey: 'outis', e2ee: true });
@@ -59,6 +61,8 @@ export class PrivateAI {
   wrap(transport: typeof fetch): typeof fetch {
     return async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
+      if (url.startsWith(`${this.#base}/attestation/report?`)) return this.#evidence.report(url, init, transport);
+      if (VENDORS.some((v) => url.startsWith(v))) return (await this.#evidence.vendor(url, typeof init?.body === 'string' ? init.body : undefined)) ?? transport(input, init);
       if (url !== `${this.#base}/chat/completions`) return transport(input, init);
       const job = this.#job;
       if (!job) throw new Error('A model request was made without a payment.');
