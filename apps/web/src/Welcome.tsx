@@ -5,7 +5,7 @@ import type { CreditInfo } from '@outis/core';
 import { usd } from './format.ts';
 import { Paths } from './Paths.tsx';
 import { openSignIn, Route, SignIn, useSigningIn } from './SignIn.tsx';
-import { Eye, Icon } from './ui.tsx';
+import { Icon, Mark, Sticker } from './ui.tsx';
 
 /** How someone chose to begin. `ask` is a question to send at once, a file is a backup to restore. */
 export type Begin = 'google' | 'free' | 'card' | 'crypto' | { ask: string } | File;
@@ -32,13 +32,11 @@ function Landing({ offer, testnet, test, proof, explorer, net, busy, onBegin }: 
   return (
     <main className="welcome">
       <section className="hero">
-        <header><div className="brand"><Eye /><span>Outis</span>{testnet && <em>Testnet</em>}</div>
+        <header><div className="brand"><Mark /><span>Outis</span>{testnet && <em>Testnet</em>}</div>
           <nav><button className="plain" onClick={() => how.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>How it works</button><button onClick={openSignIn}>Sign in</button></nav></header>
         <div className="stage">
           <div className="pitch">
-            <svg className={`lid${at === 'chatbot' ? ' open' : ''}`} viewBox="0 0 360 202" aria-hidden="true" fill="currentColor">
-              <circle cx="180" cy="74" r="29" /><path className="upper" d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" /><path d="M10 74C90 180 270 180 350 74C268 140 92 140 10 74Z" />
-              <g className="lashes"><path d="M174 164h12l5 36h-22zM103 153l-10-6-23 30 18 11zM257 153l10-6 23 30-18 11z" /></g></svg>
+            <div className={`cover ${at}`} aria-hidden="true"><Sticker name={(PEOPLE.find((x) => x.asks === text) ?? YOU).who} /><Sticker name="Nobody" /></div>
             <h1>Ask as nobody.</h1>
             <p className="lead">Private AI for the questions you can’t paste into a chatbot: client files, patient notes, unreleased code.</p>
           </div>
@@ -105,7 +103,7 @@ function Record({ text, at, onTurn }: { text: string; at: Side; onTurn: (v: Side
     return () => { current = false; };
   }, [text]);
   const person = PEOPLE.find((x) => x.asks === text), { who, paid, from } = person ?? YOU, hidden = at === 'outis';
-  const row = (label: string, seen: string, cover: string, code = false) => <div><dt>{label}</dt><dd><span aria-hidden={hidden}>{seen}</span><em className={code ? 'mono' : ''} aria-hidden={!hidden}>{cover}</em></dd></div>;
+  const row = (label: string, seen: string, cover: string, code = false) => <div><dt>{label}</dt><dd><span aria-hidden={hidden}>{seen}</span><em className={code ? 'mono' : cover === 'Nobody' ? 'hand' : ''} aria-hidden={!hidden}>{cover}</em></dd></div>;
   return (
     <section className={`record ${at}`} aria-label="What stays on file">
       <header><h2>What stays on file</h2><div role="group" aria-label="With"><button aria-pressed={!hidden} onClick={() => onTurn('chatbot')}>A chatbot</button><button aria-pressed={hidden} onClick={() => onTurn('outis')}>Outis</button></div></header>

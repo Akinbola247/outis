@@ -5,14 +5,14 @@ import gfm from 'remark-gfm';
 import { money, usd, type Engine, type Stage, type Turn } from './engine.ts';
 import type { Status } from './net.ts';
 import { Trip } from './Paths.tsx';
-import { Copy, Dot, Eye, Icon } from './ui.tsx';
+import { Copy, Dot, Icon, Sticker } from './ui.tsx';
 
 const STARTERS = [
   ['clause', 'Check a contract clause', 'What it commits you to', 'Here is a clause from a contract. Say in plain words what it commits us to, and what is unusual about it.\n\n'],
   ['notes', 'Summarise sensitive notes', 'Five points, every date kept', 'Summarise these notes in five short points. Keep every date and number.\n\n'],
   ['code', 'Review unreleased code', 'Security problems, worst first', 'Review this code for security problems. List the most serious one first.\n\n'],
 ] as const;
-const greeting = () => { const h = new Date().getHours(); return `Good ${h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, nobody.`; };
+const greeting = () => { const h = new Date().getHours(); return `Good ${h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}`; };
 
 export function Chat({ engine, chat, draft, setChat, info, net, status, strip, onFund, onPrivacy }: { engine: Engine; chat: string | null; /** Typed on the first screen, before signing in. */ draft: string; setChat: (id: string) => void; info?: GatewayInfo; net: { state: string; direct: boolean }; status: Status; strip: ReactNode; onFund: () => void; onPrivacy: () => void }) {
   const s = engine.state, open = s.chats.find((c) => c.id === chat), turns = open?.turns ?? [], [q, setQ] = useState(draft), box = useRef<HTMLTextAreaElement>(null), end = useRef<HTMLDivElement>(null);
@@ -41,7 +41,7 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
   const small = <p className="small">{!enough && holder ? `There is not enough left to ask${cap ? `: a question sets aside ${money(cap)} while it runs` : ''}. Ask whoever gave you this Allowance for more.` : !enough ? <>There is not enough left to ask. <button className="link" onClick={onFund}>Add funds</button></> : cap ? `Holds ${usd(cap)} while it runs and returns what it doesn’t use. Models make mistakes, so check what matters.` : 'Models make mistakes, so check what matters.'}</p>;
   if (!turns.length) return (
     <div className="empty">
-      <div><h1><Eye size={46} />{greeting()}</h1>
+      <div><h1 aria-label={`${greeting()}, nobody.`}><Sticker name="Nobody" hello={greeting()} /></h1>
         {s.role === 'allowance' && <p className="lead">You have {money(engine.balance)} to ask with{s.name && <>, set aside for {s.name}</>}. Whoever gave it to you sees the total you spend, never your questions.</p>}
         {strip}{composer}
         <div className="starters">{STARTERS.map(([icon, name, about, text]) => <button key={name} onClick={() => { setQ(text); box.current?.focus(); }}><Icon name={icon} /><span><b>{name}</b><small>{about}</small></span></button>)}</div>{small}</div>
