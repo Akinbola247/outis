@@ -200,7 +200,7 @@ export class Engine {
       while (this.state.funding && !([note] = await patiently(() => w.ready()))[0]) {
         const until = this.state.funding.request?.expiresAt;
         if (until && Date.now() > Number(until) + 3_600_000) throw new Error('Nobody paid this link in time. Cancel it and make a new one.');
-        await sleep(20_000);
+        await sleep(Date.now() - (this.state.funding.since ?? 0) < 600_000 ? 20_000 : 300_000); // it can take days, and every look needs a mixnet connection
       }
       if (this.state.funding && note) { this.#open = { salt: f.salt, w, note }; this.#next('withdraw'); }
     } else if (f.step === 'gift') {

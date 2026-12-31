@@ -31,7 +31,7 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
       <textarea ref={box} aria-label="Your question" placeholder={turns.length ? 'Reply' : 'What would you rather not ask out loud?'} value={q} rows={turns.length ? 1 : 2} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
       <div className="row">
-        <button type="button" className="route" onClick={onPrivacy}><Dot {...net} />{net.direct ? 'Not private' : net.state === 'ready' ? 'Mixnet' : net.state === 'failed' ? 'No mixnet' : 'Connecting…'}</button>
+        <button type="button" className="route" onClick={onPrivacy}><Dot {...net} />{net.direct ? 'Not private' : net.state === 'ready' ? 'Mixnet' : net.state === 'failed' ? 'No mixnet' : net.state === 'resting' ? 'Mixnet at rest' : 'Connecting…'}</button>
         <select aria-label="Model" value={model?.id ?? ''} onChange={(e) => engine.update((x) => { x.model = e.target.value; })} disabled={!info}>
           {info ? info.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>) : <option value="">Loading models…</option>}</select>
         <button className="go" aria-label="Ask" disabled={!q.trim() || !!s.asking}><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" /></svg></button>

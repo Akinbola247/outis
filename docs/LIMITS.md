@@ -10,6 +10,8 @@
 
 **Questions in one visit can look related.** They leave the mixnet through the same exit, so our server can guess that they come from one visitor, though not who. Signing in, paying and moving money use a second connection with another exit, so that they can't be matched to questions by address. The size of a question and the time it was asked are visible too, and somebody with a very regular pattern stands out.
 
+**It uses data.** The mixnet hides when you ask by sending cover traffic all the time, about 100 KB a second while connected. The connection closes when you stop using the page. Coming back takes as long as connecting did, usually 15 to 90 seconds.
+
 **It is only as anonymous as its crowd.** With few users, timing gives things away: a deposit and a first question a minute apart probably belong together. Waiting helps, and so does using the standard amounts. The first $10 Purse of the day is not very anonymous.
 
 **Starting fast costs some of that crowd.** If you sign in with Google or pay by card and ask a question a few seconds later, someone watching our server live could guess the two belong together. The server records only the day. To be harder to match, add funds first and ask later.

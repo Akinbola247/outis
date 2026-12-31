@@ -34,6 +34,7 @@
     "gateway": "pnpm --filter @outis/gateway start",
     "pool:circuits": "tsx scripts/pool/circuits.ts",
     "e2e": "tsx scripts/e2e.ts",
+    "nym:rest": "tsx scripts/rest-test.ts",
     "nym:report": "tsx scripts/routing-report.ts",
     "e2e:pool": "tsx scripts/pool/test.ts",
     "live": "tsx scripts/live.ts",

@@ -34,9 +34,9 @@ const inTime = <T>(p: Promise<T>, ms: number): Promise<T> => Promise.race([p, ne
 /**
  * Exits are run by volunteers, and many answer but carry nothing. So a second attempt starts when the first is slow. Not sooner,
  * and never a third: on a slow line they take bandwidth from each other, and all of them end up late. It does not start either while the
- * page's other connection is being made. After a few failures the line itself is probably slow, so later attempts get twice the time.
+ * page's other connection is being made. Our server only lists exits that work, so if the first attempt runs out of time, the line is probably slow. The others get twice as long.
  */
-const NEXT_AFTER = 15_000, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000, PATIENT_FROM = 4;
+const NEXT_AFTER = 15_000, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000, PATIENT_FROM = 2;
 /** Attempts under way in this page. */
 let trying = 0;
 /** Connects through whichever exit first brings back `test`. Later exits are chosen from the whole network, in case the list is bad. */

@@ -63,7 +63,7 @@ A server behind the mixnet can't see an address, but it can see which exit a req
 - **Questions**, with their payment proofs, and everything needed to check the hardware.
 - **Whatever could name someone**: signing in, backups, card and ZEC orders, claiming a deposit, BNB Chain and Privacy Pools. It opens the first time it is needed.
 
-[apps/web/src/net.ts](../apps/web/src/net.ts) decides which one a request takes. After three lost requests in a row a connection is replaced, through another exit. If the mixnet can't be reached, nothing is sent.
+[apps/web/src/net.ts](../apps/web/src/net.ts) decides which one a request takes. An open connection carries cover traffic all the time, about 100 KB a second in our measurements, so it closes when nobody uses it: after one minute for money, and after five for questions if nobody is at the page. Typing brings it back. After three lost requests in a row a connection is replaced, through another exit. If the mixnet can't be reached, nothing is sent.
 
 ## Asking somebody else to pay
 

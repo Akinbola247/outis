@@ -43,4 +43,4 @@ export function SignIn({ offer, testnet, net, busy, onBegin }: { offer: CreditIn
   );
 }
 /** How this page is connected right now. */
-export const Route = ({ net }: { net: { state: string; direct: boolean } }) => <><Dot {...net} />{net.direct ? 'Direct connection. Not private.' : net.state === 'ready' ? 'Connected through the Nym mixnet' : net.state === 'failed' ? 'The mixnet is not answering' : 'Connecting to the mixnet in the background'}</>;
+export const Route = ({ net }: { net: { state: string; direct: boolean } }) => <><Dot {...net} />{net.direct ? 'Direct connection. Not private.' : net.state === 'ready' ? 'Connected through the Nym mixnet' : net.state === 'failed' ? 'The mixnet is not answering' : net.state === 'resting' ? 'Mixnet at rest. It reconnects when you type' : 'Connecting to the mixnet in the background'}</>;

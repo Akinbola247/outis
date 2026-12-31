@@ -67,7 +67,7 @@ function FundProgress({ engine, f }: { engine: Engine; f: Funding }) {
 function PayLink({ engine, f }: { engine: Engine; f: Funding }) {
   if (!f.request) return <p className="note">Making a link…</p>;
   return <div className="send"><p>Send this link to whoever pays for you. It asks for {usd(f.amount)} and doesn’t say who you are.</p><Copy text={engine.payLink()} />
-    {f.request.expiresAt && <p className="note">It works until {new Date(Number(f.request.expiresAt)).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Money sent to a link you cancel is lost, so only cancel one that nobody has paid.</p>}</div>;
+    {f.request.expiresAt && <p className="note">It works until {new Date(Number(f.request.expiresAt)).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Money sent to a link you cancel is lost, so only cancel one that nobody has paid. After ten minutes we look for the payment every five.</p>}</div>;
 }
 /** What someone sees who opens such a link. */
 export function PayFor({ engine, amount, request, onPay }: { engine: Engine; amount: string; request: PoolRequest; onPay: () => void }) {
