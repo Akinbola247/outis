@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { CreditInfo } from '@outis/core';
 import { usd } from './format.ts';
-import { Dot, Google, Mark, Sticker } from './ui.tsx';
+import { Dot, Google, Mark, Sticker, Theme } from './ui.tsx';
 import type { Begin } from './Welcome.tsx';
 
 const HASH = '#sign-in';
@@ -21,7 +21,7 @@ export function SignIn({ offer, testnet, net, busy, onBegin }: { offer: CreditIn
   useEffect(() => { const was = document.title; document.title = 'Sign in to Outis'; scrollTo(0, 0); title.current?.focus(); return () => { document.title = was; }; }, []);
   return (
     <main className="door">
-      <header><button className="brand" aria-label="Outis, back to the front page" onClick={() => closeSignIn()}><Mark /><span>Outis</span>{testnet && <em>Testnet</em>}</button></header>
+      <header><button className="brand" aria-label="Outis, back to the front page" onClick={() => closeSignIn()}><Mark /><span>Outis</span>{testnet && <em>Testnet</em>}</button><Theme /></header>
       <div className="blank" aria-hidden="true"><Sticker name="" /></div>
       <div className="in">
         <h1 ref={title} tabIndex={-1}>Come in, nobody.</h1>
