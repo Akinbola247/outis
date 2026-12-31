@@ -99,7 +99,7 @@ summary { cursor: pointer; }
 .record dd { position: relative; min-height: 38px; display: flex; align-items: center; font-size: 1.0625rem; font-weight: 600; } .record dd > span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; overflow-wrap: anywhere; }
 /* The cover slides over the name like a strip of tape, and says what is really there instead. */
 .record em { position: absolute; inset: 0; padding: 0 12px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-style: normal; background: #b7d5e6; color: #260b1c; border-radius: 3px; clip-path: inset(0 100% 0 0); transition: clip-path .5s cubic-bezier(.6, 0, .2, 1); }
-.record em.mono { font-size: .875rem; font-weight: 400; mask: linear-gradient(90deg, #000 85%, #0000); } .record.outis em { clip-path: inset(0); }
+.record em.mono { font-size: .875rem; font-weight: 400; } .record em.mono::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 15%; background: linear-gradient(90deg, #b7d5e600, #b7d5e6); } .record.outis em { clip-path: inset(0); }
 .record dl > div:nth-child(2) em { transition-delay: .09s; } .record dl > div:nth-child(3) em { transition-delay: .18s; } .record dl > div:nth-child(4) em { transition-delay: .27s; } .record dl > div:nth-child(4) dd { min-height: 48px; }
 .record .note { margin-top: 10px; }
 .facts { padding: 72px clamp(24px, 5vw, 72px) 80px; }
