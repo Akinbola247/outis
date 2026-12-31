@@ -3,8 +3,9 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import { addBalance, big, checkProof, costOf, MAX_BODY, NoteSigner, parseSpend, parseSplit, spendSignals, splitSignals, wireSignature,
+import { addBalance, big, checkProof, costOf, MAX_BODY, NoteSigner, PACKED, parseSpend, parseSplit, spendSignals, splitSignals, wireSignature,
   type Artifacts, type CallRequest, type CallResponse, type GatewayInfo, type Model, type Point, type Recovered, type VaultKey } from '@outis/core';
+import { EvidenceCollector, packEvidence } from './evidence.ts';
 import type { VaultChain } from './chain.ts';
 import type { CreditDesk } from './credit.ts';
 import type { Store } from './db.ts';
@@ -27,6 +28,7 @@ export function createApp(d: Deps) {
   const sign = (p: Point) => wireSignature(d.signer.sign(key.domain, p));
   const app = new Hono();
   let running = 0, reserved = 0n;
+  const evidence = new EvidenceCollector(d.log);
   app.use('*', cors({ origin: '*', allowHeaders: ['*'], maxAge: 86_400 }));
   app.use('*', bodyLimit({ maxSize: 4_000_000 }));
   app.onError((e, c) => {
@@ -137,7 +139,10 @@ export function createApp(d: Deps) {
   app.get('/ai/v1/*', async (c) => {
     const path = new URL(c.req.url).pathname.slice('/ai/v1'.length);
     if (!/^\/(attestation\/report|signature\/[\w-]{1,128}|model\/[\w%.\/-]{1,128})$/.test(path)) throw new Refused(404, 'Not found.');
-    const r = await d.provider.evidence(path, new URL(c.req.url).search.slice(1));
+    const query = new URL(c.req.url).searchParams, packed = query.has('packed');
+    query.delete('packed');
+    const r = await d.provider.evidence(path, query.toString());
+    if (packed && r.status === 200) return c.body(new Uint8Array(packEvidence(await evidence.collect(r.body))), 200, { 'content-type': PACKED });
     return c.body(r.body, r.status as any, { 'content-type': r.contentType });
   });
   // The test pool's approval service and relayer, read and relay routes only, so one public host serves everything.

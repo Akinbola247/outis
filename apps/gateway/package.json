@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.2.0",
+    "@nearai/inference-sdk": "0.6.0",
     "@outis/core": "workspace:*",
     "hono": "5.0.6",
     "jose": "6.3.1",
