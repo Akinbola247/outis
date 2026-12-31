@@ -1,0 +1,68 @@
+{
+  "at": "2026-12-31T18:11:07Z",
+  "site": "https://outis-testnet.fly.dev",
+  "network": "bsc-testnet",
+  "vault": "0xf529ecc6aad5093c190b3520d0b1947601126fe2",
+  "pool": null,
+  "steps": [
+    {
+      "step": "Made a payment link for $1",
+      "who": "Asker",
+      "seconds": 60
+    },
+    {
+      "step": "Into Privacy Pools",
+      "who": "Payer",
+      "tx": "0x27d414e15bbe2b464d0d8211b53f88006686421eafaad1270937faa9fa0fd294",
+      "seconds": 155
+    },
+    {
+      "step": "Paid inside the pool",
+      "who": "Payer",
+      "detail": "BNB Chain shows no payer, recipient or amount",
+      "seconds": 285
+    },
+    {
+      "step": "Out to a fresh address",
+      "who": "Asker",
+      "tx": "0xbb1068e039a1cef33d9c83a5a2bd97b6f301c19efd3973335b67112f54268439",
+      "seconds": 403
+    },
+    {
+      "step": "Into the Purse",
+      "who": "Asker",
+      "tx": "0x13682b901f2f945fbd65a6bee8c43133e79a2013402654740fb31a679b72cd25",
+      "seconds": 418
+    },
+    {
+      "step": "The balance arrived, in a browser that never held BNB",
+      "who": "Asker",
+      "seconds": 424
+    },
+    {
+      "step": "Asked a question and checked the answer",
+      "who": "Asker",
+      "detail": "Who saw this? $0.000065 Nym mixnet The first node saw your address and sealed packets. Nobody after it saw your address. Outis One payment proof and 1,236 bytes",
+      "seconds": 448
+    },
+    {
+      "step": "Compared the addresses our server sees",
+      "who": "Asker",
+      "detail": "directly 2605…, asking 91.226.•.•, paying 185.100.•.•; 8 of 8 ways around the mixnet blocked",
+      "seconds": 452
+    },
+    {
+      "step": "Started walking away with the rest",
+      "who": "Asker",
+      "tx": "0xd990b97cd5fc5862ec4b1d0830bf7e216c2e4fc5aa5cc29e7e079b396ec09397",
+      "detail": "$0.999935",
+      "seconds": 534
+    },
+    {
+      "step": "The contract paid out what was left",
+      "who": "Asker",
+      "tx": "0x14b3bbe527d1638dfdfd26bc068c09abe081bfce334db8db341aaf3c0ed35ff7",
+      "detail": "$0.999935. Collected after opening the page again: the mixnet connection had died during the 10-minute wait. The app now closes a connection nobody uses, and opens a new one when it is needed."
+    }
+  ]
+}

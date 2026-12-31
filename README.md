@@ -79,7 +79,22 @@ What this does not protect against is in [docs/LIMITS.md](docs/LIMITS.md). Pleas
 
 ## Proof on testnet
 
-Each of these was made by the test scripts below. Every step is in [deployments/](deployments).
+**The live site, start to finish.** On 31 December 2026 `pnpm live` drove the deployed app in two real browsers, with nothing swapped out: Nym, Privacy Pools, BNB Chain and a real model in attested hardware. The balance arrived 6 minutes after one person made the link, and the first answer came 24 seconds later. The record is [deployments/bsc-testnet.live.json](deployments/bsc-testnet.live.json).
+
+| Step | Evidence |
+|---|---|
+| One person makes a payment link for $1 | It holds no address and no name |
+| Another person puts BNB into Privacy Pools | [0x27d414e1…](https://testnet.bscscan.com/tx/0x27d414e15bbe2b464d0d8211b53f88006686421eafaad1270937faa9fa0fd294) |
+| They pay the link inside the pool | A relayed transfer that shows no payer, recipient or amount |
+| The money comes out at a fresh address, for somebody who never held BNB | [0xbb1068e0…](https://testnet.bscscan.com/tx/0xbb1068e039a1cef33d9c83a5a2bd97b6f301c19efd3973335b67112f54268439) |
+| It becomes a balance in the vault | [0x13682b90…](https://testnet.bscscan.com/tx/0x13682b901f2f945fbd65a6bee8c43133e79a2013402654740fb31a679b72cd25) |
+| They ask a real model, and their browser checks the hardware's signature | $0.000065. The question never touches the chain |
+| Our server sees three different addresses: direct, asking, paying | `2605…`, `91.226.•.•`, `185.100.•.•`. All eight ways around the mixnet were blocked |
+| They withdraw the rest, and the contract pays exactly $0.999935 | [0xd990b97c…](https://testnet.bscscan.com/tx/0xd990b97cd5fc5862ec4b1d0830bf7e216c2e4fc5aa5cc29e7e079b396ec09397), [0x14b3bbe5…](https://testnet.bscscan.com/tx/0x14b3bbe527d1638dfdfd26bc068c09abe081bfce334db8db341aaf3c0ed35ff7) |
+
+The last step needed the page to be opened again, because its mixnet connection had died during the 10-minute wait. The app now closes a connection nobody uses, and opens a new one when it is needed.
+
+**The attempt to cheat, and the ZEC route.** These were made by the other test scripts below. Every step is in [deployments/](deployments).
 
 | Step | Transaction |
 |---|---|
@@ -139,6 +154,7 @@ pnpm e2e:pay                     # two browsers: one asks, the other pays inside
 pnpm live                        # the deployed app in real browsers: Nym, Privacy Pools, a real model and a withdrawal, about 25 minutes
 pnpm e2e bsc-testnet pool nym    # the whole product, live; saves every transaction hash to deployments/
 pnpm e2e:zec bsc-testnet         # the same, paid in real shielded testnet ZEC
+pnpm nym:rest                    # an unused mixnet connection closes, and typing brings it back
 pnpm nym:report                  # measures what leaves the browser; writes docs/ROUTING.md
 ```
 
