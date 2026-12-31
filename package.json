@@ -35,6 +35,7 @@
     "pool:circuits": "tsx scripts/pool/circuits.ts",
     "e2e": "tsx scripts/e2e.ts",
     "nym:report": "tsx scripts/routing-report.ts",
+    "e2e:pool": "tsx scripts/pool/test.ts",
     "e2e:zec": "tsx scripts/zec/e2e.ts",
     "e2e:ui": "tsx scripts/ui-test.ts",
     "web:config": "tsx scripts/web-config.ts",

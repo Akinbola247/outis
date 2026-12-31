@@ -31,7 +31,7 @@ const children = [
 ];
 const { pub, wallet } = connect(n, env('POSTMAN_KEY'));
 await startApprovals({ pub, wallet, registry: d.aspRegistryAddress, fromBlock: BigInt(d.fromBlock), port: 3001, scanMs: Number(process.env.SCAN_MS ?? 5000),
-  contracts: [d.poolAddress, d.entrypointAddress, d.keystoreAddress, d.relayAddress], old: n.historyRpcUrl ? connect({ ...n, rpcUrl: n.historyRpcUrl }, env('POSTMAN_KEY')).pub : undefined, file: n.name === 'local' ? undefined : new URL(`pool-events-${n.name}.json`, data).pathname, // the local chain starts over every time
+  contracts: [d.poolAddress, d.entrypointAddress, d.keystoreAddress, d.relayAddress], old: n.historyRpcUrl ? connect({ ...n, rpcUrl: n.historyRpcUrl }, env('POSTMAN_KEY')).pub : undefined, file: process.env.POOL_EVENTS ?? (n.name === 'local' ? undefined : new URL(`pool-events-${n.name}.json`, data).pathname), // the local chain starts over every time
   viewingKey: `0x${deriveSeed(env('POSTMAN_KEY').slice(2), 'approval viewing key')}`, log: (m) => console.log(`[approvals] ${m}`) });
 console.log('[approvals] ready');
 function stop(code: number) { if (stopping) return; stopping = true; children.forEach((c) => c.kill()); process.exit(code); }
