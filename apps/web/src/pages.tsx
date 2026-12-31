@@ -1,11 +1,12 @@
 // The pages beside the conversation: Team, Balance and Privacy.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { isAddress } from 'viem';
-import { saveFile, SaveWithGoogle } from './Account.tsx';
+import { Protect, saveFile } from './Account.tsx';
 import { micro, money, short, usd, type Engine } from './engine.ts';
 import { compareAddresses, report, seconds, summarise, tryToLeak, type Attempt, type Seen } from './check.ts';
 import type { Flow, Status } from './net.ts';
 import { Paths } from './Paths.tsx';
+import { usesPasskey } from './safe.ts';
 import { Copy, day, duration, Failed, Tx, useAction, useNow } from './ui.tsx';
 
 export const Page = ({ title, lead, children }: { title: string; lead: ReactNode; children: ReactNode }) => <div className="page"><div><h1>{title}</h1><p className="lead">{lead}</p>{children}</div></div>;
@@ -74,27 +75,29 @@ function WalkAway({ engine }: { engine: Engine }) {
 }
 
 function Backup({ engine }: { engine: Engine }) {
-  const { busy, error, run } = useAction(short), { google } = engine.credits.offer, saved = engine.state.saved;
+  const { error, run } = useAction(short), { google } = engine.credits.offer, { on } = engine.credits;
   return (
-    <section className="card backup"><h2>Backup</h2>
-      <p>{engine.needsBackup ? saved ? 'Your backup is older than your balance. Make a new one.' : 'If this browser is cleared without a backup, the balance is gone.' : saved ? `Backed up ${saved.how === 'google' ? 'with your Google account' : 'to a file'}. You need a new backup only after adding funds or giving an Allowance.` : engine.atRisk ? 'Save your balance to get it back on another device, or after logging out.' : 'Nothing worth backing up yet.'}</p>
-      {google && <SaveWithGoogle engine={engine} label="Save with Google" />}
-      <details><summary>Use a file, or bring a balance back</summary>
-        <div className="row"><button onClick={() => saveFile(engine)}>Download a file</button><label className="button">Restore from a file<input type="file" accept="application/json" onChange={(e) => { const f = e.target.files![0]; if (f) void run(async () => { engine.restore(await f.text(), 'file'); location.reload(); }); }} /></label>
-          {google && <button disabled={busy} onClick={() => engine.credits.signIn()}>Restore from Google</button>}</div>
+    <section className="card backup"><h2>{on ? 'Backed up automatically' : 'Backup'}</h2>
+      {!on && <p>{google ? 'Turn this on once. From then on your balance saves itself, locked so that only you can open it.' : 'If this browser is cleared without a backup, the balance is gone.'}</p>}
+      {google && <Protect engine={engine} />}
+      <details open={!google || undefined}><summary>Backup files</summary>
+        <div className="row"><button onClick={() => saveFile(engine)}>Download a file</button><label className="button">Restore from a file<input type="file" accept="application/json" onChange={(e) => { const f = e.target.files![0]; if (f) void run(async () => { engine.restore(await f.text(), 'file'); location.reload(); }); }} /></label></div>
         <p className="note">Anyone with the file can spend and withdraw, and it includes your conversations.</p></details>
       <Failed>{error}</Failed>
     </section>
   );
 }
-/** Shown when someone signs in on a new device and their account has a backup. */
+/** Shown when someone signs in and their account has a backup. */
 export function Restore({ engine }: { engine: Engine }) {
-  const { busy, error, run } = useAction(short), [pass, setPass] = useState('');
+  const { busy, error, run } = useAction(short), [pass, setPass] = useState(''), [lost, setLost] = useState(false), passkey = usesPasskey(engine.state.offered!.backup!);
+  if (lost) return <><p>Then you can start a new backup. The old one is deleted, along with any balance that only it holds. Nobody can open it for you.</p>
+    <div className="row"><button onClick={() => setLost(false)}>Go back</button><button className="destroy" onClick={() => engine.update((x) => { x.offered = undefined; x.fresh = true; x.later = undefined; })}>Delete it and start again</button></div></>;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void run(() => engine.credits.restore(pass)); }}>
-      <p>This Google account has a saved balance. Enter the passphrase you chose for it.{engine.balance > 0n && ' What is in this browser now is added to it.'}</p>
-      <label className="field">Passphrase<input type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} required /></label>
-      <button className="primary" disabled={busy}>{busy ? 'Opening…' : 'Restore'}</button><Failed>{error}</Failed>
+    <form onSubmit={(e) => { e.preventDefault(); void run(() => engine.credits.restore(passkey ? undefined : pass)); }}>
+      <p>Your saved balance is here.{engine.balance > 0n && ' What is in this browser now is added to it.'}</p>
+      {!passkey && <label className="field">Passphrase<input type="password" autoFocus autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} required /></label>}
+      <button className="primary" autoFocus={passkey} disabled={busy}>{busy ? 'Opening…' : passkey ? 'Open with your passkey' : 'Open'}</button><Failed>{error}</Failed>
+      <button type="button" className="link" onClick={() => setLost(true)}>I can’t open it</button>
     </form>
   );
 }

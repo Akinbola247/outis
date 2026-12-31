@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { GatewayInfo } from '@outis/core';
-import { Account, LogOut } from './Account.tsx';
+import { Account, LogOut, Protect } from './Account.tsx';
 import { Chat } from './Chat.tsx';
 import { short, usd, type Chat as Chats, type Engine } from './engine.ts';
 import { Fund, type Way } from './Fund.tsx';
@@ -39,14 +39,18 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
     } else b.text().then((t) => { engine.restore(t, 'file'); location.reload(); }).catch((e) => engine.update((x) => { x.notice = e instanceof SyntaxError ? 'That is not an Outis backup file.' : short(e); }));
   };
   useEffect(() => { if (first) begin(first); }, []);
+  useEffect(() => { engine.credits.keep(); return engine.subscribe(engine.credits.keep); }, [engine]);
   useEffect(() => { const t = setTimeout(() => void engine.warm(), 4000); return () => clearTimeout(t); }, [engine]);
   const holder = s.role === 'allowance', status = { state: net.status.state, direct };
   const isNew = !holder && !s.purses.length && !s.chats.length && !s.funding && !s.exits.length && !s.cards.some((c) => c.since) && s.free?.step !== 'claim' && !s.offered;
   useEffect(() => { if (!isNew) closeSignIn('replaceState'); }, [isNew]);
   const go = (v: View, c: string | null = null) => { setView(v); setChat(c); setMenu(false); };
+  // Once, right after signing in. It closes by itself when backups are on.
+  const ask = !holder && !!s.writer && !s.safe && !s.offered?.backup && !s.later && !s.free && !leaving && fund === null;
   const dialogs = <>
     <Dialog open={fund !== null} title={s.funding ? `Adding ${usd(s.funding.amount)}` : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
-    <Dialog open={!!s.offered?.backup} title="Welcome back" onClose={() => engine.update((x) => { x.offered = undefined; })}><Restore engine={engine} /></Dialog>
+    <Dialog open={!!s.offered?.backup} title="Welcome back" onClose={() => engine.update((x) => { x.offered = undefined; x.later = true; })}><Restore engine={engine} /></Dialog>
+    <Dialog open={ask} title="Never lose your balance" onClose={() => engine.update((x) => { x.later = true; })}><p>You’re signed in. Turn this on once and your balance saves itself from now on, locked so that not even we can open it.</p><Protect engine={engine} /></Dialog>
     <Dialog open={leaving} title="Log out" onClose={() => setLeaving(false)}><LogOut engine={engine} /></Dialog></>;
   const strip = <><Progress engine={engine} net={net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
   // Known from the settings file, so nobody types a secret before seeing it.
@@ -63,7 +67,7 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
           <button className="remove" aria-label={`Delete ${c.title}`} disabled={s.asking?.chat === c.id} onClick={() => { engine.deleteChat(c.id); if (chat === c.id) setChat(null); }}><Icon name="close" /></button></li>)}</ul></section>)}
           {!s.chats.length && <p className="note">Your chats will appear here. They stay in this browser, and we have no copy.</p>}</div>
         {!holder && <Tour engine={engine} go={(v) => go(v)} onFund={() => { setMenu(false); setFund(engine.config.pool ? 'pool' : 'straight'); }} />}
-        {engine.credits.offer.google && !holder && !s.google && s.free?.step !== 'google' && !s.free?.token && <div className="keep"><p><b>You’re not signed in</b>Sign in to save your balance and use it on other devices.</p><button className="google" onClick={() => engine.credits.signIn()}><Google />Continue with Google</button></div>}
+        {engine.credits.offer.google && !holder && !engine.credits.on && s.free?.step !== 'google' && !s.free?.token && <div className="keep">{s.writer ? <><p><b>Backup is off</b>Turn it on and your balance saves itself.</p><button onClick={() => engine.update((x) => { x.later = undefined; })}>Turn on backup</button></> : <><p><b>You’re not signed in</b>Sign in to save your balance and use it on other devices.</p><button className="google" onClick={() => engine.credits.signIn()}><Google />Continue with Google</button></>}</div>}
         <footer>{holder ? <div className="purse"><span>{s.name || 'Your Allowance'}</span><b>{usd(engine.balance)}</b></div>
           : <><button className={`purse${view === 'balance' ? ' on' : ''}`} onClick={() => go('balance')}><span>Balance{engine.needsBackup && <small>Back it up</small>}</span><b>{usd(engine.balance)}</b></button><button onClick={() => setFund(true)}>{s.funding ? 'Funding…' : 'Add funds'}</button></>}
           <Account engine={engine} onBalance={() => go('balance')} onLogOut={() => { setMenu(false); setLeaving(true); }} /></footer>

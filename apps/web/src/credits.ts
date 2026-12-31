@@ -1,11 +1,11 @@
 // Quick ways to start: free credit, a Google account, or a card. Each gives a balance that spends like any other.
-import { commitment, CREDIT_DID, deriveSeed, GatewayError, googleNonce, newSeed, wirePoint, type CreditInfo, type Note } from '@outis/core';
+import { commitment, CREDIT_DID, deriveSeed, GatewayError, googleNonce, newSeed, sha256Hex, wirePoint, type CreditInfo, type Note } from '@outis/core';
 import type { Engine } from './engine.ts';
 import { openGoogle, type Answer } from './google.ts';
-import { seal, unseal } from './seal.ts';
+import { fromPassphrase, lock, newPasskey, open, opens, unlock } from './safe.ts';
 
 /** `google` waits for the sign-in window. `claim` asks the gateway to sign the credit. */
-export interface FreeJob { salt: number; amount: string; step: 'google' | 'claim'; login?: string; token?: string; since: number; error?: string }
+export interface FreeJob { salt: number; amount: string; step: 'google' | 'claim'; login?: string; token?: string; writer?: string; since: number; error?: string }
 export interface CardJob { salt: number; amount: string; id: string; url: string; expires: number; since?: number; hidden?: boolean }
 const NONE: CreditInfo = { free: '0', open: false, google: null, card: null };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,15 +21,13 @@ export class Credits {
   // ── Free credit ──
   start() { this.e.update((s) => { s.free = { salt: s.nextSalt++, amount: this.offer.free, step: 'claim', since: Date.now() }; }); void this.run(); }
   signIn() {
-    const old = this.e.state.free, salt = old?.salt ?? this.e.state.nextSalt, login = newSeed().slice(0, 32), nonce = googleNonce(wirePoint(commitment(this.#note(salt, this.offer.free))));
-    this.e.update((s) => { s.free = { salt, amount: this.offer.free, step: 'google', login, since: Date.now() }; s.nextSalt = Math.max(s.nextSalt, salt + 1); s.offered = undefined; });
+    const old = this.e.state.free, salt = old?.salt ?? this.e.state.nextSalt, login = newSeed().slice(0, 32), writer = newSeed(), nonce = googleNonce(wirePoint(commitment(this.#note(salt, this.offer.free))), sha256Hex(writer));
+    this.e.update((s) => { s.free = { salt, amount: this.offer.free, step: 'google', login, writer, since: Date.now() }; s.nextSalt = Math.max(s.nextSalt, salt + 1); s.offered = undefined; });
     if (!openGoogle(this.offer.google!, nonce, login)) openGoogle(this.offer.google!, nonce, login, true); // popup blocked
   }
   cancel() { this.e.update((s) => { s.free = null; }); }
   /** Takes Google's answer if this wallet asked for it. */
   answer = (a: Answer): boolean => {
-    const waiting = this.#logins.get(a.state);
-    if (waiting) { this.#logins.delete(a.state); waiting(a.idToken); return true; }
     if (this.e.state.free?.step !== 'google' || this.e.state.free.login !== a.state) return false;
     if (a.idToken) { this.e.update((s) => { Object.assign(s.free!, { step: 'claim', token: a.idToken, since: Date.now() }); }); void this.run(); } else this.cancel();
     return true;
@@ -42,8 +40,8 @@ export class Credits {
     if (f?.step !== 'claim') return;
     this.e.update((s) => { s.free!.error = undefined; });
     try {
-      const { note, backup } = await this.e.client.freeCredit(this.#note(f.salt, f.amount), f.token);
-      this.e.update((s) => { s.free = null; if (f.token) s.google = true; if (!note || backup) s.offered = { backup, credited: !!note }; });
+      const { note, full, backup } = await this.e.client.freeCredit(this.#note(f.salt, f.amount), f.token, f.token && f.writer);
+      this.e.update((s) => { s.free = null; if (f.token) Object.assign(s, { google: true, writer: f.writer, later: undefined }); if (full && !backup) s.notice = 'You are signed in. Today’s free credit has all been given out, so add funds or come back tomorrow.'; else if (!note || backup) s.offered = { backup, credited: !!note }; });
       if (note) this.e.addPurse(f.salt, note, 0);
     } catch (e) {
       const final = e instanceof GatewayError && e.status < 500;
@@ -82,20 +80,43 @@ export class Credits {
   }
 
   // ── Backup with the Google account ──
-  readonly #logins = new Map<string, (token?: string) => void>();
-  /** For when the Google window was closed: the browser does not tell us. */
-  cancelLogin() { for (const f of this.#logins.values()) f(); this.#logins.clear(); }
-  async save(passphrase: string) {
-    const sealed = await seal(this.e.backup(false), passphrase), login = newSeed().slice(0, 32);
-    const token = new Promise<string | undefined>((r) => this.#logins.set(login, r));
-    if (!openGoogle(this.offer.google!, googleNonce(sealed), login)) throw new Error('Your browser blocked the Google window. Allow it for this site and try again.');
-    const t = await token;
-    if (!t) throw new Error('Google sign-in was cancelled. Nothing was saved.');
-    await this.e.client.saveBackup(sealed, t);
-    this.e.saved('google');
+  // Once a passkey or passphrase has given the key, this browser saves by itself, whenever there is something new to lose.
+  /** Backups are on. */
+  get on() { return !!(this.e.state.writer && this.e.state.safe); }
+  /** Makes the key and saves for the first time. */
+  async protect(passphrase?: string) {
+    const key = passphrase === undefined ? await newPasskey() : await fromPassphrase(passphrase), replace = this.e.state.fresh;
+    this.e.update((s) => { s.safe = { ...key, base: null }; s.fresh = undefined; });
+    await this.save(replace).catch(() => this.keep()); // `safe.error` or `offered` says so if it takes more than another try
   }
-  async restore(passphrase: string) {
-    this.e.restore(await unseal(this.e.state.offered!.backup!, passphrase), 'google');
+  #saving: Promise<void> = Promise.resolve(); #timer?: ReturnType<typeof setTimeout>;
+  save(replace = false): Promise<void> { const run = this.#saving.then(() => this.#save(replace)); this.#saving = run.catch(() => {}); return run; }
+  async #save(replace: boolean): Promise<void> {
+    const { safe, writer } = this.e.state;
+    if (!safe || !writer) return;
+    const mark = this.e.mark(), backup = await lock(this.e.backup(false), safe);
+    try {
+      const r = await this.e.client.saveBackup({ writer, backup, base: safe.base, replace });
+      if (r.saved) return this.e.saved('google', mark, sha256Hex(backup));
+      // Another device saved in the meantime, or this account had a backup all along. Take in what it has before replacing it.
+      if (!opens(r.current!, safe)) return this.e.update((s) => { s.safe = undefined; s.offered = { backup: r.current }; });
+      this.e.restore(await open(r.current!, safe), 'google', sha256Hex(r.current!));
+    } catch (e) {
+      const signedOut = e instanceof GatewayError && e.status === 401, lasting = !(e instanceof GatewayError) && e instanceof Error && /restoring would replace/.test(e.message);
+      if (signedOut || lasting) this.e.update((s) => { if (signedOut) s.writer = undefined; else s.safe!.error = (e as Error).message; });
+      throw e;
+    }
+    return this.#save(false);
+  }
+  /** Runs after every change. Waits a random while first, so that the time of a backup says little about the time of a deposit. */
+  keep = () => {
+    if (this.#timer || !this.on || !this.e.unsaved || this.e.state.safe!.error) return;
+    this.#timer = setTimeout(() => void this.save().catch(() => {}).finally(() => { this.#timer = undefined; this.keep(); }), 15_000 + Math.random() * 45_000);
+  };
+  /** Opens the backup that came with the sign-in, and goes on saving with its key. */
+  async restore(passphrase?: string) {
+    const sealed = this.e.state.offered!.backup!, { key, text } = await unlock(sealed, passphrase);
+    this.e.restore(text, 'google', sha256Hex(sealed), key);
     void this.e.runFunding(); void this.watch();
     await this.e.sync();
   }

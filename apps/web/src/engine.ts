@@ -6,6 +6,7 @@ import { createPublicClient, createWalletClient, defineChain, encodeFunctionData
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { Credits, type CardJob, type FreeJob } from './credits.ts';
 import { micro, money, short, usd } from './format.ts';
+import type { Key } from './safe.ts';
 import { connect, connectWith, install, nameFlows, routed } from './net.ts';
 
 export { micro, money, short, usd };
@@ -32,6 +33,9 @@ export interface State {
   funding: Funding | null; purses: Purse[]; allowances: Allowance[]; exits: Exit[]; free: FreeJob | null; cards: CardJob[]; model?: string;
   /** Signed in with Google at least once. */ google?: boolean;
   /** This Google account already had its credit. It may have a backup to restore. */ offered?: { backup: string | null; credited?: boolean };
+  /** Lets this browser save backups with the Google account it signed in with. */ writer?: string;
+  /** The key that locks backups, and the hash of the newest one. */ safe?: Key & { base: string | null; error?: string };
+  /** Asked not to be reminded about backups. */ later?: boolean; /** The next backup may replace one that can't be opened. */ fresh?: boolean;
   /** What the newest backup covers. */ saved?: { how: 'file' | 'google'; mark: string[] };
   /** What the getting-started list cannot tell from the rest. */ tour?: { checked?: boolean; /** Funded through Privacy Pools or with shielded ZEC. */ private?: boolean; hidden?: boolean };
   notice?: string; chats: Chat[]; asking: { chat: string; stage: Stage; since: number } | null;
@@ -398,12 +402,15 @@ export class Engine {
   /** Names every balance and Allowance, so a backup that misses one can be recognised. Spending does not make a backup old. */
   #marks(s: State) { return [...s.purses.map((p) => p.note.seed + p.note.did), ...s.allowances.map((a) => a.id)]; }
   #missing(marks: string[]) { return marks.some((m) => !this.state.saved?.mark.includes(m)); }
-  get needsBackup() { return this.state.role === 'purse' && this.state.purses.some((p) => BigInt(p.start) >= 1_000_000n) && this.#missing(this.#marks(this.state)); }
+  mark() { return [...this.#marks(this.state), ...this.#coming(this.state)]; }
+  /** Something is not in the newest backup yet. */
+  get unsaved() { return this.state.role === 'purse' && this.#missing(this.mark()); }
+  get needsBackup() { return !this.credits.on && this.state.role === 'purse' && this.state.purses.some((p) => BigInt(p.start) >= 1_000_000n) && this.#missing(this.#marks(this.state)); }
   /** Money on its way. A backup made now can still bring it back. */
   #coming({ funding: f, cards, exits }: State) { return [...(f ? [`funding:${f.salt}`] : []), ...cards.filter((c) => c.since).map((c) => `card:${c.id}`), ...exits.filter((x) => !x.doneTx && !x.cancelled).map((x) => `exit:${x.nullifier}`)]; }
-  saved(how: 'file' | 'google') { this.update((s) => { s.saved = { how, mark: [...this.#marks(s), ...this.#coming(s)] }; if (how === 'google') s.google = true; }); }
-  backup(withChats = true) { const { chats, asking: _, ...wallet } = this.state; return JSON.stringify(withChats ? { ...wallet, chats } : wallet); }
-  restore(text: string, how: 'file' | 'google') {
+  saved(how: 'file' | 'google', mark = this.mark(), base?: string) { if (how === 'file' && this.credits.on) return; this.update((s) => { s.saved = { how, mark }; if (s.safe && base) s.safe.base = base; }); }
+  backup(withChats = true) { const { chats, asking: _, safe, writer, later, fresh, offered, ...wallet } = this.state; return JSON.stringify(withChats ? { ...wallet, chats } : wallet); }
+  restore(text: string, how: 'file' | 'google', base?: string, key?: Key) {
     const s = JSON.parse(text) as State, now = this.state;
     if (s.v !== 1 || !/^[0-9a-f]{64}$/.test(s.seed) || !Array.isArray(s.purses)) throw new Error('That is not an Outis backup file.');
     // Credit carries its own secrets, so what is here now moves along. A deposit can only be withdrawn with the seed it was made with.
@@ -412,7 +419,8 @@ export class Engine {
     const chats = [...now.chats, ...(s.chats ?? []).filter((c) => !now.chats.some((x) => x.id === c.id))];
     const purses = [...now.purses, ...s.purses.filter((p) => !now.purses.some((x) => same(x.note, p.note)))], allowances = [...now.allowances, ...s.allowances.filter((a) => !now.allowances.some((x) => x.id === a.id))];
     // The other browser may have kept going, so new addresses start from a number it cannot have reached.
-    this.update((x) => Object.assign(x, s, { purses, allowances, chats, asking: null, free: null, offered: undefined, google: how === 'google' || s.google || x.google, saved: { how, mark: [...this.#marks(s), ...this.#coming(s)] }, funding: s.funding ?? x.funding, nextSalt: Date.now() }));
+    this.update((x) => Object.assign(x, s, { purses, allowances, chats, asking: null, free: null, offered: undefined, google: how === 'google' || s.google || x.google, saved: { how, mark: [...this.#marks(s), ...this.#coming(s)] }, funding: s.funding ?? x.funding, nextSalt: Date.now(),
+      ...(base && (key ?? x.safe) ? { safe: { ...(key ?? x.safe!), base, error: undefined } } : {}) }));
   }
 
   // ── Log out ──
