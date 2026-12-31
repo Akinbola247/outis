@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { GatewayInfo } from '@outis/core';
 import { Account, LogOut, Protect } from './Account.tsx';
 import { Chat } from './Chat.tsx';
@@ -8,9 +8,9 @@ import { connect, network } from './net.ts';
 import { Balance, Privacy, Restore, Team } from './pages.tsx';
 import { Progress } from './Progress.tsx';
 import { Tour } from './Tour.tsx';
-import { Dialog, Google, Icon, Mark } from './ui.tsx';
+import { Dialog, Google, Icon, Mark, Theme } from './ui.tsx';
 import { closeSignIn } from './SignIn.tsx';
-import { TEST_MODEL, Welcome, type Begin } from './Welcome.tsx';
+import { TEST_MODEL, type Begin, type Front } from './Welcome.tsx';
 
 type View = 'chat' | 'team' | 'balance' | 'privacy';
 /** Conversations by age, newest first. */
@@ -18,8 +18,9 @@ function byAge(chats: Chats[]) {
   const today = new Date().setHours(0, 0, 0, 0), name = (at: number) => (at >= today ? 'Today' : at >= today - 6 * 86_400_000 ? 'This week' : 'Earlier');
   return Object.entries(Object.groupBy([...chats].sort((a, b) => b.at - a.at), (c) => name(c.at))) as [string, Chats[]][];
 }
-/** `first` is what someone clicked on the first screen while the wallet was still loading. */
-export function App({ engine, first }: { engine: Engine; first?: Begin }) {
+/** `first` is what someone clicked on the first screen while the wallet was still loading. That screen is drawn by Shell, and `show` sets
+ * what is on it, or takes it away. */
+export function App({ engine, first, show }: { engine: Engine; first?: Begin; show: (front: Front | null) => void }) {
   const s = useSyncExternalStore(engine.subscribe, engine.get), net = useSyncExternalStore(network.subscribe, network.get), direct = net.status.route === 'direct';
   const [view, setView] = useState<View>('chat'), [chat, setChat] = useState<string | null>(null), [menu, setMenu] = useState(false), [fund, setFund] = useState<Way | true | null>(null);
   const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false), [draft, setDraft] = useState('');
@@ -54,13 +55,14 @@ export function App({ engine, first }: { engine: Engine; first?: Begin }) {
     <Dialog open={leaving} title="Log out" onClose={() => setLeaving(false)}><LogOut engine={engine} /></Dialog></>;
   const strip = <><Progress engine={engine} net={net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
   // Known from the settings file, so nobody types a secret before seeing it.
-  const warning = (info?.provider ?? engine.config.provider) === 'test' && <p className="strip">{TEST_MODEL}</p>;
-  if (isNew) return <>{warning}<Welcome offer={engine.credits.offer} testnet={engine.config.chainId === 97} test={engine.config.provider === 'test'} proof={engine.config.proof} explorer={engine.config.explorer} net={status} onBegin={begin} />{(s.free || s.notice || problem) && <div className="floating">{strip}</div>}{dialogs}</>;
+  const { config } = engine, test = (info?.provider ?? config.provider) === 'test', warning = test && <p className="strip">{TEST_MODEL}</p>;
+  useLayoutEffect(() => show(isNew ? { offer: engine.credits.offer, testnet: config.chainId === 97, test, proof: config.proof, explorer: config.explorer, net: status, onBegin: begin } : null));
+  if (isNew) return <>{(s.free || s.notice || problem) && <div className="floating">{strip}</div>}{dialogs}</>;
   const item = (v: View, icon: 'team' | 'shield', name: string, extra?: string) => <button className={view === v ? 'on' : ''} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={icon} />{name}{extra && <span>{extra}</span>}</button>;
   return (
     <div className={`app${menu ? ' menu' : ''}`}>
       <aside aria-label="Sidebar">
-        <header className="brand"><Mark /><span>Outis</span>{engine.config.chainId === 97 && <em>Testnet</em>}</header>
+        <header className="brand"><Mark /><span>Outis</span>{engine.config.chainId === 97 && <em>Testnet</em>}<Theme /></header>
         <button className="new" onClick={() => go('chat')}><Icon name="plus" />New chat</button>
         <nav>{!holder && item('team', 'team', 'Team', s.allowances.filter((a) => !a.takenBack).length ? String(s.allowances.filter((a) => !a.takenBack).length) : undefined)}{item('privacy', 'shield', 'Privacy')}</nav>
         <div className="chats">{byAge(s.chats).map(([age, list]) => <section key={age}><h2>{age}</h2><ul>{list.map((c) => <li key={c.id} className={view === 'chat' && chat === c.id ? 'on' : ''}><button onClick={() => go('chat', c.id)}>{c.title}</button>
