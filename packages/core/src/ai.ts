@@ -33,9 +33,14 @@ export function checkBill(model: Model, paid: Paid): Usage {
 
 /** Looks at the request that really left, instead of repeating what should have happened. */
 export function whatWasSent(body: string, nullifier: string, asked: string): Sent {
-  const q = JSON.parse(body).messages?.at?.(-1)?.content, question = typeof q === 'string' ? q : body;
+  const all = JSON.parse(body), q = all.encrypted_request ?? all.messages?.at?.(-1)?.content, question = typeof q === 'string' ? q : body;
   return { nullifier, bytes: new TextEncoder().encode(body).length, question: question.slice(0, 160), readable: question === asked || (asked.length > 11 && body.includes(JSON.stringify(asked).slice(1, -1))) };
 }
+/** Asks for the answer and little else. Models that think at length first bill for every hidden word. */
+export const BRIEF = 'Answer directly and briefly, in under 200 words unless the question needs or asks for more.';
+/** How each model is told to think less. They differ, and a setting the model does not know is ignored without a word. */
+const THRIFT: [RegExp, object][] = [[/^z-ai\/glm/, { reasoning_effort: 'low' }], [/^(deepseek-ai|Qwen)\//, { chat_template_kwargs: { thinking: false, enable_thinking: false } }]];
+export const thrift = (model: string): object => THRIFT.find(([m]) => m.test(model))?.[1] ?? {};
 const post = (i: RequestInfo | URL, o?: RequestInit) => new Request(i, o);
 /**
  * Routes one page's global `fetch` through `transport`, and turns model requests into paid ones.
@@ -98,11 +103,13 @@ export class PrivateAI {
   }
   #hash = '';
   async #hardware(model: string, messages: Message[], max_tokens: number) {
-    const done = await this.#near.chat.completions.create({ model, messages, max_tokens });
+    const done = await this.#near.chat.completions.create({ model, messages: [{ role: 'system', content: BRIEF }, ...messages], max_tokens, ...thrift(model) });
     const proof = await this.#near.verifyResponse(done.id);
     if (proof.signatureKind !== 'provider_tee') throw new Error('The answer was not signed by the model hardware.');
     this.#hash = proof.signature.signedText.split(':').at(-2) ?? '';
-    return { text: done.choices[0]?.message.content ?? '', id: done.id, signer: proof.signature.signer.signingAddress };
+    const c = done.choices[0], said = c?.message.content;
+    if (!said) throw new Error('The model used up its answer length without answering. Try a shorter question.');
+    return { text: c.finish_reason === 'length' ? `${said}…\n\n*Cut off at the length limit. Say “go on” for the rest.*` : said, id: done.id, signer: proof.signature.signer.signingAddress };
   }
   async #test(expected: string, model: string, messages: Message[], max_tokens: number) {
     const body = JSON.stringify({ model, messages, max_tokens });

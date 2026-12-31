@@ -5,8 +5,8 @@ import type { SpendRequest, SplitRequest, VaultKey } from './notes.ts';
 
 export interface Price { input: number; output: number } // nano-dollars per token
 export interface Model { id: string; name: string; price: Price; cap: string; contextLength: number }
-/** The largest request a call may send, and the longest answer a wallet asks for. Limits like these keep the amount held during a call small. */
-export const MAX_BODY = 512 * 1024, MAX_OUTPUT = 4096;
+/** The largest request a call may send, and the longest answer a wallet asks for, about 1,100 words. Limits like these keep the bill and the amount held small. */
+export const MAX_BODY = 128 * 1024, MAX_OUTPUT = 1500;
 export interface GatewayInfo {
   chainId: number; vault: `0x${string}`; funder: `0x${string}` | null; token: `0x${string}`; domain: string; signer: { x: string; y: string };
   operator: `0x${string}`; provider: 'near' | 'test'; testSigner: `0x${string}` | null; models: Model[]; zcash: 'main' | 'test' | null; credit: CreditInfo;

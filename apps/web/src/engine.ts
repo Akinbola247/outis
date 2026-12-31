@@ -36,7 +36,7 @@ export interface State {
   /** What the getting-started list cannot tell from the rest. */ tour?: { checked?: boolean; /** Funded through Privacy Pools or with shielded ZEC. */ private?: boolean; hidden?: boolean };
   notice?: string; chats: Chat[]; asking: { chat: string; stage: Stage; since: number } | null;
 }
-const ROOM = MAX_BODY / 2 - 8192, size = (t: string) => new TextEncoder().encode(t).length;
+const RECALL = 12 * 1024, ROOM = MAX_BODY / 2 - 8192, size = (t: string) => new TextEncoder().encode(t).length;
 const same = (a: Stored, b: Stored) => a.seed === b.seed && a.did === b.did;
 const pack = (n: Note): Stored => ({ ...n, did: String(n.did), bal: String(n.bal), sig: n.sig && { R8x: String(n.sig.R8x), R8y: String(n.sig.R8y), S: String(n.sig.S) } });
 export const unpack = (n: Stored): Note => ({ ...n, did: BigInt(n.did), bal: BigInt(n.bal), sig: n.sig && { R8x: BigInt(n.sig.R8x), R8y: BigInt(n.sig.R8y), S: BigInt(n.sig.S) } });
@@ -318,7 +318,7 @@ export class Engine {
       const p = this.state.purses.filter((x) => BigInt(x.note.bal) >= cap).sort((a, b) => a.expiry - b.expiry)[0];
       if (!p) throw new Error(`A question holds up to ${usd(cap)} while it runs, and no balance here has that much. Add funds and ask again.`);
       const messages: Message[] = [{ role: 'user', content: q }];
-      for (let room = ROOM - size(q), i = at - 1; i >= 0 && at - i <= 20; i--) { // as much of the conversation as fits, newest first
+      for (let room = Math.min(ROOM - size(q), RECALL), i = at - 1; i >= 0 && at - i <= 6; i--) { // the last few turns, newest first: every one is paid for again
         const t = turns()[i]!; if (t.a === undefined) continue;
         if ((room -= size(t.q) + size(t.a)) < 0) break;
         messages.unshift({ role: 'user', content: t.q }, { role: 'assistant', content: t.a });
