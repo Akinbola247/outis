@@ -35,7 +35,7 @@ try {
   await them.getByRole('button', { name: 'Pay with BNB' }).click(); await them.locator('dialog[open]').getByText(/0x[0-9a-fA-F]{40}/).first().waitFor(); await shot(them, 'pay-4-paying');
   const to = (await them.locator('dialog[open]').innerText()).match(/0x[0-9a-fA-F]{40}/)![0] as `0x${string}`, wei = await them.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('/purse'))!)!).funding.need.wei as string);
   await pub.request({ method: 'anvil_setBalance' as never, params: [to, `0x${BigInt(wei).toString(16)}`] as never }); log(`The payer sends ${Number(wei) / 1e18} BNB`);
-  await until(them, () => them.getByText('Paid $1.00 for somebody').isVisible()); check(true, 'paid from inside the pool'); await shot(them, 'pay-5-paid');
+  await until(them, () => them.getByText('Paid $1.00 for somebody').isVisible()); check(true, 'paid from inside the pool'); await them.waitForTimeout(500); check(!await them.locator('dialog[open]').count(), 'and nothing covers the message that says so'); await shot(them, 'pay-5-paid');
   await until(me, async () => (await me.locator('aside .purse b').textContent())!.startsWith('$1.00')); check(true, 'the balance arrives in the other browser, which never had any BNB'); await shot(me, 'pay-6-arrived');
   check(!broken.length, `no errors in the page ${broken.join(' | ')}`);
   code = 0;

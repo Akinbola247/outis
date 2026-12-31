@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { GatewayInfo } from '@outis/core';
 import { Account, LogOut, Protect } from './Account.tsx';
 import { Chat } from './Chat.tsx';
@@ -48,6 +48,8 @@ export function App({ engine, first, pay, show }: { engine: Engine; first?: Begi
   useEffect(() => { if (!isNew) closeSignIn('replaceState'); }, [isNew]);
   const go = (v: View, c: string | null = null) => { setView(v); setChat(c); setMenu(false); };
   // Once, right after signing in. It closes by itself when backups are on.
+  // Here and not in the window, because a visitor who paid for somebody goes back to the landing page, and that draws the window anew.
+  const paying = !!s.funding, paid = useRef(paying); useEffect(() => { if (paid.current && !paying) setFund(null); paid.current = paying; }, [paying]);
   const ask = !holder && !!s.writer && !s.safe && !s.offered?.backup && !s.later && !s.free && !leaving && !asked && fund === null;
   const dialogs = <>
     <Dialog open={fund !== null} title={s.funding ? doing(s.funding) : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} connecting={net.named.state === 'connecting'} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
