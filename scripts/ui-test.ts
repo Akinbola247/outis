@@ -50,18 +50,21 @@ const gw = await startGateway({ port: 18747, database: ':memory:', rpcUrl: ANVIL
   credit: { free: 250_000n, freePerDay: 100, open: true, stripe: stripe('sk_test_x', HOME, SHOP), google: { clientId: CLIENT, keys: createLocalJWKSet({ keys: [{ ...(await exportJWK(google.publicKey)), kid: 'k', alg: 'RS256' }] }) } } });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true }), hosts = new Set<string>(), broken: string[] = [];
-async function device(size = { width: 1280, height: 800 }) {
+/** `person` is their Google account. Without `passkey` the device can't make one, and has to use a passphrase. */
+async function device(size = { width: 1280, height: 800 }, person = 'person-1', passkey = false) {
   const c = await browser.newContext({ viewport: size });
   c.on('request', (r) => { const u = new URL(r.url()); if (u.protocol.startsWith('http')) hosts.add(u.host); });
   await c.route('**/config.json', async (r) => { const a = await r.fetch(); await r.fulfill({ json: { ...await a.json(), gatewayUrl: HOME, rpcUrl: RPC, pool: null } }); });
   await c.route('https://accounts.google.com/**', async (r) => {
     const q = new URL(r.request().url()).searchParams;
     if (q.get('scope') !== 'openid' || q.get('client_id') !== CLIENT) throw new Error('Unexpected Google request');
-    const token = await new SignJWT({ nonce: q.get('nonce') }).setProtectedHeader({ alg: 'RS256', kid: 'k' }).setSubject('person-1').setIssuer('https://accounts.google.com').setAudience(CLIENT).setIssuedAt().setExpirationTime('1h').sign(google.privateKey);
+    const token = await new SignJWT({ nonce: q.get('nonce') }).setProtectedHeader({ alg: 'RS256', kid: 'k' }).setSubject(person).setIssuer('https://accounts.google.com').setAudience(CLIENT).setIssuedAt().setExpirationTime('1h').sign(google.privateKey);
     await r.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#state=${q.get('state')}&id_token=${token}` } });
   });
+  if (!passkey) await c.addInitScript(() => { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false; }); // the computer running this may well have one
   const p = await c.newPage();
   p.setDefaultTimeout(40_000);
+  if (passkey) { const x = await c.newCDPSession(p); await x.send('WebAuthn.enable'); await x.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, hasPrf: true, isUserVerified: true, automaticPresenceSimulation: true } }); }
   p.on('pageerror', (e) => broken.push(e.message));
   return { c, p };
 }
@@ -69,18 +72,20 @@ const shot = async (p: Page, name: string) => { if (shots) { mkdirSync(shots, { 
 const dollars = async (p: Page) => (await p.locator('aside .purse b').textContent())!;
 const balance = (p: Page, want: string) => p.waitForFunction((w) => document.querySelector('aside .purse b')?.textContent === w, want);
 const ask = async (p: Page, q: string) => { await p.getByLabel('Your question').fill(q); await p.keyboard.press('Enter'); await p.locator('article').last().locator('.slip').waitFor(); };
+const stored = (n: number) => (gw.store.db.prepare('SELECT backup FROM credit_accounts WHERE backup IS NOT NULL ORDER BY rowid').all() as { backup: string }[])[n]?.backup;
 const check = (ok: boolean, what: string) => { log(`${ok ? 'ok   ' : 'WRONG'} ${what}`); if (!ok) throw new Error(what); };
 let current: { c: BrowserContext; p: Page } | undefined;
 try {
-  const one = current = await device(), { p } = one;
+  const one = current = await device(undefined, 'person-1', true), { p } = one;
   await p.goto(HOME); await p.getByText('Ask as nobody.').waitFor(); await shot(p, '1-welcome'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-welcome-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
   check(await p.getByRole('button', { name: 'Continue with Google' }).count() === 0, 'the landing page asks nobody to sign in');
-  await p.getByLabel('Type something you would never tell a chatbot').fill('typed before signing in'); await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.getByText('Come in, nobody.').waitFor(); await shot(p, '1-sign-in'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-sign-in-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
-  await p.goBack(); check(await p.getByLabel('Type something you would never tell a chatbot').inputValue() === 'typed before signing in', 'the back button returns to the landing page, with what was typed'); await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await p.getByLabel('Your question').fill('typed before signing in'); await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.getByText('Come in, nobody.').waitFor(); await shot(p, '1-sign-in'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-sign-in-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
+  await p.goBack(); check(await p.getByLabel('Your question').inputValue() === 'typed before signing in', 'the back button returns to the landing page, with what was typed'); await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   let t = Date.now();
   await p.getByRole('button', { name: 'Continue with Google' }).click(); await balance(p, '$0.25');
   check(true, `Google sign-in to a usable balance in ${((Date.now() - t) / 1000).toFixed(1)} s`);
-  check(one.c.pages().length === 1, 'the Google window closed itself'); check(!p.url().includes('#'), 'and the sign-in address is gone'); await shot(p, '2-new-chat');
+  check(one.c.pages().length === 1, 'the Google window closed itself'); check(!p.url().includes('#'), 'and the sign-in address is gone'); await p.getByText('Never lose your balance').waitFor(); await shot(p, '2-backup'); await p.getByRole('button', { name: 'Turn on automatic backup' }).click(); await p.locator('dialog[open]').waitFor({ state: 'detached' }); check(await p.getByLabel(/passphrase/i).count() === 0, 'one touch of a passkey turns on backups, with nothing to type');
+  for (let i = 0; !stored(0) && i < 50; i++) await p.waitForTimeout(100); const firstBackup = stored(0); check(/^v2\./.test(firstBackup ?? ''), 'and the first one is stored at once'); await shot(p, '2-new-chat');
   await ask(p, 'What should a small firm check before using AI on client files?'); await p.locator('.seen').getByText('One payment proof and').waitFor(); await p.locator('.slip').scrollIntoViewIfNeeded(); await shot(p, '3-answer');
   const record = await p.evaluate(() => { const c = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('/chats'))!)!); return c[0].turns[0].receipt.sent; });
   check(/^\d{60,}$/.test(record.nullifier) && record.bytes > 100 && record.readable === true, 'the first answer shows what really reached the gateway, and admits the test model can read it');
@@ -107,27 +112,36 @@ try {
   await pay.click(); await p.waitForFunction(() => Number(document.querySelector('aside .purse b')?.textContent?.slice(1)) > 35);
   check(true, `card payment to balance in ${((Date.now() - t) / 1000).toFixed(1)} s`);
 
-  await p.locator('aside .purse').click(); await p.getByText('Back it up').waitFor(); await p.getByLabel('Passphrase').fill('four calm bronze eyes'); await p.getByLabel('Repeat it').fill('four calm bronze eyes'); await p.getByRole('button', { name: 'Save with Google' }).click(); await p.getByText('Backed up with your Google account').waitFor(); await shot(p, '10-balance');
-  const had = await dollars(p), two = current = await device(); await two.p.goto(`${HOME}/#sign-in`); await two.p.getByRole('button', { name: 'Continue with Google' }).click(); await two.p.getByText('Welcome back').waitFor();
-  await two.p.getByLabel('Passphrase').fill('not the right one'); await two.p.getByRole('button', { name: 'Restore' }).click(); await two.p.getByText('does not open this backup').waitFor();
-  await two.p.getByLabel('Passphrase').fill('four calm bronze eyes'); await two.p.getByRole('button', { name: 'Restore' }).click(); await balance(two.p, had); check(true, `a second device got ${had} back with Google and the passphrase`); await two.c.close(); current = one;
-
-  // Start without an account, then sign in from the sidebar: the saved balance and what is here now both have to survive.
-  const three = current = await device(), q3 = three.p; await q3.goto(HOME); await q3.getByLabel('Type something you would never tell a chatbot').fill('asked before signing in'); await q3.getByRole('button', { name: 'Ask it as nobody' }).click(); await q3.locator('.slip').waitFor();
+  // Someone on a device without passkeys: starts free, then signs in, and types a passphrase once.
+  const asked = async (q: Page, text: string) => { await q.goto(HOME); await q.getByLabel('Your question').fill(text); await q.getByRole('button', { name: 'Ask it as nobody' }).click(); await q.locator('.slip').waitFor(); };
+  const worth = (q: Page) => q.evaluate(() => { const w = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('/purse'))!)!); return w.purses.reduce((t: number, x: any) => t + Number(x.note.bal), 0) as number; });
+  const settle = (q: Page, want: number) => q.waitForFunction((v) => { const k = Object.keys(localStorage).find((x) => x.endsWith('/purse')); return !!k && JSON.parse(localStorage.getItem(k)!).purses.reduce((t: number, x: any) => t + Number(x.note.bal), 0) === v; }, want);
+  const menu = async (q: Page) => { await q.locator('.who').click(); await q.locator('#account').getByRole('button', { name: 'Log out' }).click(); };
+  const leave = async (q: Page) => { await menu(q); await q.getByText('Your balance is saved').waitFor(); await q.locator('dialog[open]').getByRole('button', { name: 'Log out' }).click(); await q.getByText('Ask as nobody.').waitFor(); };
+  const back = async (q: Page, pass: string) => { await q.getByText('Welcome back').waitFor(); await q.getByLabel('Passphrase').fill(pass); await q.getByRole('button', { name: 'Open', exact: true }).click(); await q.locator('dialog[open]').waitFor({ state: 'detached' }); };
+  const three = current = await device(undefined, 'person-2'), q3 = three.p; await asked(q3, 'asked before signing in');
   check((await q3.locator('.question').innerText()) === 'asked before signing in', 'one click on the first screen asks the question, with free credit'); await shot(q3, '13-not-signed-in');
-  const here = await q3.evaluate(() => { const s = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('/purse'))!)!); return s.purses.reduce((t: number, x: any) => t + Number(x.note.bal), 0); });
-  await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Welcome back').waitFor(); await q3.getByLabel('Passphrase').fill('four calm bronze eyes'); await q3.getByRole('button', { name: 'Restore', exact: true }).click();
-  await q3.waitForFunction(() => Number(document.querySelector('aside .purse b')?.textContent?.slice(1)) > 1); await q3.locator('.who').getByText('Signed in with Google').waitFor(); const both = Number((await dollars(q3)).slice(1)), want = Number(had.slice(1)) + here / 1e6;
-  check(Math.abs(both - want) < 0.011, `signing in later adds the saved balance to the one already here: ${await dollars(q3)}`); check(await q3.locator('.chats li').count() === 1, 'and keeps the chat');
-  const menu = async (p: Page) => { await p.locator('.who').click(); await p.locator('#account').getByRole('button', { name: 'Log out' }).click(); };
-  await menu(q3); await q3.getByText('only in this browser. Save it').waitFor(); await shot(q3, '14-log-out');
-  await q3.getByLabel('Passphrase').fill('five calm bronze eyes'); await q3.getByLabel('Repeat it').fill('five calm bronze eye'); await q3.getByRole('button', { name: 'Save with Google and log out' }).click(); await q3.getByText('are not the same').waitFor();
-  const tab = await three.c.newPage(); await tab.goto(HOME); await tab.locator('aside').waitFor();
-  await q3.bringToFront(); await q3.getByLabel('Repeat it').fill('five calm bronze eyes'); await q3.getByRole('button', { name: 'Save with Google and log out' }).click();
-  await q3.getByText('Ask as nobody.').waitFor(); await tab.getByText('Ask as nobody.').waitFor(); await tab.close(); check(await q3.evaluate(() => localStorage.length) === 0, 'logging out leaves nothing behind, in either tab');
-  await q3.getByRole('button', { name: 'Sign in', exact: true }).click(); await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Welcome back').waitFor(); await q3.getByLabel('Passphrase').fill('five calm bronze eyes'); await q3.getByRole('button', { name: 'Restore', exact: true }).click(); await q3.waitForFunction((w) => Math.abs(Number(document.querySelector('aside .purse b')?.textContent?.slice(1)) - w) < 0.011, both);
-  check(true, 'logging back in brings the whole balance back'); await menu(q3); await q3.getByText('Your balance is saved').waitFor(); await q3.locator('dialog[open]').getByRole('button', { name: 'Log out' }).click(); await q3.getByText('Ask as nobody.').waitFor(); await three.c.close(); current = one;
+  await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Never lose your balance').waitFor(); await q3.getByRole('button', { name: 'Close' }).click(); await q3.locator('.who').getByText('Signed in with Google').waitFor();
+  await menu(q3); await q3.getByText('only in this browser. Save it').waitFor(); await q3.getByLabel('Choose a passphrase').fill('four calm bronze eyes'); await shot(q3, '14-log-out');
+  const tab = await three.c.newPage(); await tab.goto(HOME); await tab.locator('aside').waitFor(); const mine = await worth(q3);
+  await q3.bringToFront(); await q3.getByRole('button', { name: 'Turn on automatic backup' }).click(); await q3.getByText('Your balance is saved').waitFor(); await q3.locator('dialog[open]').getByRole('button', { name: 'Log out' }).click();
+  await q3.getByText('Ask as nobody.').waitFor(); await tab.getByText('Ask as nobody.').waitFor(); await tab.close(); check(await q3.evaluate(() => localStorage.length) === 0, 'logging out saves first and leaves nothing behind, in either tab');
+  await q3.getByRole('button', { name: 'Sign in', exact: true }).click(); await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Welcome back').waitFor();
+  await q3.getByLabel('Passphrase').fill('not the right one'); await q3.getByRole('button', { name: 'Open', exact: true }).click(); await q3.getByText('does not open this backup').waitFor(); await back(q3, 'four calm bronze eyes'); await settle(q3, mine);
+  await q3.locator('aside .purse').click(); await q3.getByText('Backed up automatically').waitFor(); check(await q3.getByLabel(/passphrase/i).count() === 0, 'logging back in brings the balance back, and never asks for the passphrase again');
 
+  // A second device with money of its own joins the same account. Then the first one, which has not seen that, saves too.
+  const two = current = await device(undefined, 'person-2'), q2 = two.p; await asked(q2, 'asked on another device'); const here = await worth(q2);
+  await q2.getByRole('button', { name: 'Continue with Google' }).click(); await back(q2, 'four calm bronze eyes'); await settle(q2, mine + here); check(await q2.locator('.chats li').count() === 1, 'signing in elsewhere adds the saved balance to the one already there, and keeps the chat');
+  await leave(q2);
+  await q3.getByRole('button', { name: /^Team/ }).click(); await q3.getByLabel('Name').fill('Intern'); await q3.getByLabel('Limit in dollars').fill('0.05'); await q3.getByRole('button', { name: 'Give an Allowance' }).click(); await q3.locator('.made code').waitFor(); await leave(q3);
+  await q2.getByRole('button', { name: 'Sign in', exact: true }).click(); await q2.getByRole('button', { name: 'Continue with Google' }).click(); await back(q2, 'four calm bronze eyes'); await settle(q2, mine + here - 50_000); await q2.getByRole('button', { name: /^Team/ }).click(); await q2.locator('.allowances').getByText('Intern').waitFor();
+  check(true, 'two devices never overwrite each other: both balances and the Allowance are there'); await two.c.close(); await three.c.close();
+
+  const four = current = await device(undefined, 'person-3', true), q4 = four.p; await q4.goto(`${HOME}/#sign-in`); await q4.getByRole('button', { name: 'Continue with Google' }).click(); await q4.getByRole('button', { name: 'Turn on automatic backup' }).click(); await q4.locator('dialog[open]').waitFor({ state: 'detached' }); const kept = await worth(q4); await leave(q4);
+  await q4.getByRole('button', { name: 'Sign in', exact: true }).click(); await q4.getByRole('button', { name: 'Continue with Google' }).click(); await q4.getByText('Welcome back').waitFor(); await shot(q4, '15-welcome-back'); await q4.getByRole('button', { name: 'Open with your passkey' }).click(); await settle(q4, kept); check(true, 'one touch of the passkey brings the balance back'); await four.c.close(); current = one;
+
+  await p.locator('aside .purse').click(); await p.getByText('Your balance saves itself').waitFor({ timeout: 70_000 }); check(stored(0) !== firstBackup, 'the deposit and the card payment were saved without a click'); await shot(p, '10-balance');
   await p.getByRole('button', { name: 'Privacy' }).click(); await p.getByRole('button', { name: 'Compare', exact: true }).click(); await p.getByText('The same, because this build has no mixnet').waitFor(); await shot(p, '11-privacy'); check(await p.locator('.tour .done').count() === 3, 'the getting-started list ticked off what was done, and not a private deposit that never happened'); await p.locator('aside .purse').click();
   sent = 0; faults.behind = 0; faults.lost = 0; // the server misbehaves right between the parts of the withdrawal
   await p.getByLabel('Send it to').fill('0x00000000000000000000000000000000000000ee'); await p.locator('.exit').getByRole('button', { name: 'Walk away' }).click(); await p.locator('.exits li').nth(1).waitFor(); await p.getByText('can be withdrawn').waitFor({ state: 'detached' });
