@@ -8,9 +8,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "6.0.2",
+    "@fontsource-variable/archivo": "5.3.1",
     "@fontsource-variable/spline-sans-mono": "5.3.1",
-    "@fontsource/covered-by-your-grace": "6.0.0",
+    "@fontsource/covered-by-your-grace": "5.3.1",
     "@nymproject/mix-fetch": "3.1.2",
     "@nymproject/mix-tunnel": "0.3.7",
     "@outis/core": "workspace:*",
