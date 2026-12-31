@@ -18,7 +18,7 @@ import { ZecDesk, type ZecWallet } from './zcash.ts';
 export interface ZecSettings { network: 'main' | 'test'; wallet: ZecWallet; price: () => Promise<bigint>; confirmations: number; pollMs: number; spreadBps?: bigint }
 export interface Settings {
   port: number; host?: string; database: string; rpcUrl: string; chainId: number; vault: Address; funder: Address | null; fromBlock: bigint;
-  operatorKey: Hex; noteSigningKey: string; provider: Provider; scanMs: number; logRange?: bigint; zcash: ZecSettings | null; credit?: Omit<CreditSettings, 'secret' | 'log'>; /** Test BNB for practice deposits, at most this often a day. */ practicePerDay?: number; pool?: Record<string, string>; web?: string; /** Written by scripts/nym/exits.ts. */ exitsFile?: string; log?: (m: string) => void;
+  operatorKey: Hex; noteSigningKey: string; provider: Provider; scanMs: number; logRange?: bigint; zcash: ZecSettings | null; credit?: Omit<CreditSettings, 'secret' | 'log'>; /** Test BNB for practice deposits, at most this often a day. */ practicePerDay?: number; /** The most answers may cost in a day, in micro-dollars. */ aiPerDay?: bigint; pool?: Record<string, string>; web?: string; /** Written by scripts/nym/exits.ts. */ exitsFile?: string; log?: (m: string) => void;
 }
 export async function startGateway(s: Settings) {
   const log = s.log ?? ((m) => console.log(m));
@@ -44,7 +44,7 @@ export async function startGateway(s: Settings) {
     operator, provider: s.provider.kind, testSigner: s.provider.testSigner, models, zcash: s.zcash?.network ?? null, credit: credit.info, practice: !!practice,
   };
   const zec = s.zcash && new ZecDesk(store, vault, nodeArtifacts, s.zcash.wallet, await s.zcash.wallet.address(), { price: s.zcash.price, confirmations: s.zcash.confirmations, spreadBps: s.zcash.spreadBps ?? 100n, log });
-  const app = createApp({ store, chain: vault, provider: s.provider, signer, artifacts: nodeArtifacts, models, info, log, pool: s.pool, zec: zec ?? undefined, credit, practice });
+  const app = createApp({ store, chain: vault, provider: s.provider, signer, artifacts: nodeArtifacts, models, info, log, pool: s.pool, zec: zec ?? undefined, credit, practice, aiPerDay: s.aiPerDay });
   if (s.web) {
     const web = s.web, exits = async (): Promise<{ address: string; node: unknown }[]> => { try { return JSON.parse(await readFile(s.exitsFile!, 'utf8')).filter((x: { node?: unknown }) => x.node); } catch { return []; } };
     // The same for every visitor, so the first screen can show what is on offer before the mixnet is up.

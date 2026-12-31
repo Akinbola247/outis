@@ -29,7 +29,7 @@ Both are optional. Each appears in the app as soon as its setting is on the serv
 fly secrets set GOOGLE_CLIENT_ID=... STRIPE_SECRET_KEY=... --app your-app
 ```
 
-`PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day. The test server gives 400 a day because its test model costs nothing. Lower that before you set `NEARAI_API_KEY`: credit given out earlier can still be spent.
+`PUBLIC_URL` in `fly.toml` has to match the address people use. `FREE_CREDIT` and `FREE_CREDITS_PER_DAY` limit what free credit can cost you in a day. Credit given out earlier can still be spent, so neither of them limits your NEAR AI bill. `AI_PER_DAY` does: once answers have cost that many dollars in a day (UTC), the gateway refuses new questions until the next one, without charging for them. The test server stops at $0.20, which is over a thousand short questions.
 
 **Practice runs.** On testnet, `PRACTICE_PER_DAY` lets that many people a day try Privacy Pools with test BNB from the operator, about 0.002 each. It stops while the operator still has 0.012, which it needs to cancel dishonest exits.
 
@@ -48,7 +48,7 @@ When `PUBLIC_URL` is an `https://` address, the server also tests Nym exits, one
 
 ```bash
 pnpm launch bsc-testnet https://your-app.fly.dev && fly deploy --ha=false    # new code or a new app build
-fly secrets set NEARAI_API_KEY=... --app your-app                            # switches from the test model to real answers
+fly secrets set NEARAI_API_KEY=... --app your-app                            # switches from the test model to real answers. Set AI_PER_DAY first
 fly logs --app your-app
 fly apps destroy your-app                                                    # stops the cost and deletes the records
 ```

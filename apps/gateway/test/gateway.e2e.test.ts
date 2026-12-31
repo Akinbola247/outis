@@ -12,7 +12,7 @@ import { nodeArtifacts } from '@outis/core/node';
 import { deployContract, deployVault } from '../../../scripts/lib/deploy.ts';
 import { startAnvil } from '../../../packages/core/test/anvil.ts';
 import { nearProvider, testProvider } from '../src/providers.ts';
-import { settleInterrupted } from '../src/app.ts';
+import { createApp, settleInterrupted } from '../src/app.ts';
 import { VaultChain } from '../src/chain.ts';
 import { Store } from '../src/db.ts';
 import { startGateway } from '../src/server.ts';
@@ -88,6 +88,19 @@ test('asks, pays the exact price and gets a checked receipt', async () => {
   expect(BigInt(a.receipt.cost)).toBe(costOf(m.price, a.receipt.usage));
   expect(p.n.bal).toBe(10n * U - BigInt(a.receipt.cost) - BigInt(b.receipt.cost));
   expect(p.n.index).toBe(2);
+}, 60_000);
+
+test('answers stop for the day at the spending limit, before anything is charged', async () => {
+  const model = await client.model(MODEL), cap = BigInt(model.cap), p = purse((await fund()).note);
+  await ask(p, 'counts towards the limit');
+  const spent = gw.store.spentToday(), app = (aiPerDay: bigint) => createApp({ store: gw.store, chain: gw.vault, provider, signer: new NoteSigner(secret), artifacts: nodeArtifacts, models: [model], info: gw.info, log: () => {}, aiPerDay });
+  expect(spent).toBeGreaterThan(0n);
+  const spend = wireSpend((await proveSpend(prover, await client.key(), p.n, cap)).request);
+  const go = (limit: bigint) => app(limit).request('/v1/call', { method: 'POST', body: JSON.stringify({ spend, headers: {}, body: JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'x' }] }) }) });
+  const no = await go(spent + cap - 1n);
+  expect([no.status, (await no.json() as any).error]).toEqual([503, expect.stringContaining('not charged')]);
+  expect((await client.sync(p.n)).state).toBe('ready');
+  expect((await go(spent + cap)).status).toBe(200);
 }, 60_000);
 
 test('two questions at once are paid one after the other', async () => {
@@ -197,7 +210,7 @@ test('a call cut off by a crash is refunded in full', async () => {
 }, 60_000);
 
 test('live prices: every offered NEAR model runs in attested hardware', async () => {
-  const models = await nearProvider('unused', ['z-ai/glm-5.3-flash', 'Qwen/Qwen3.8-27B', 'deepseek-ai/DeepSeek-V4.1-Flash-1214'], 1000).models();
+  const models = await nearProvider('unused', ['z-ai/glm-5.3-flash', 'deepseek-ai/DeepSeek-V4.1-Flash-1214'], 1000).models();
   console.log(models.map((m) => `${m.id} cap $${Number(m.cap) / 1e6}`).join('\n'));
   expect(models.every((m) => m.price.input > 0 && BigInt(m.cap) > 0n)).toBe(true);
 }, 30_000);

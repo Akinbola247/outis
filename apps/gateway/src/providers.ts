@@ -14,7 +14,7 @@ export interface Provider {
 const FORWARD = /^(x-signing-algo|x-client-pub-key|x-model-pub-key|x-encryption-version|x-encrypt-all-fields|x-key-mode|x-no-aliasing)$/;
 export const cleanHeaders = (h: Record<string, string>) =>
   Object.fromEntries(Object.entries(h ?? {}).filter(([k, v]) => FORWARD.test(k.toLowerCase()) && typeof v === 'string' && v.length < 16_384));
-const PATIENCE = 180_000, LONGEST = 32_768;
+const PATIENCE = 75_000, LONGEST = 16_384;
 /**
  * The most a call can cost, rounded up to a cent, so every call to a model holds the same amount.
  * Encrypted prompts are written in hex, two characters per byte, and a token is at least one byte.
@@ -44,6 +44,7 @@ export function nearProvider(apiKey: string, wanted: string[], marginBps: number
         return { id, name: m.metadata.modelDisplayName ?? id, price, contextLength: context, cap: capFor(price, context, m.metadata.maxOutputLength ?? context) };
       });
     },
+    // The status is all that is logged. 402 means the account at NEAR has run out of credit.
     chat: (headers, body) => call('/chat/completions', {
       method: 'POST', body, headers: { ...cleanHeaders(headers), ...auth, 'content-type': 'application/json', 'accept-encoding': 'identity' },
     }),

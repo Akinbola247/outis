@@ -42,6 +42,9 @@ export class Store {
   forgetAnswers() { this.db.prepare('UPDATE notes SET response=NULL WHERE response IS NOT NULL AND day < ?').run(Store.today() - 1); }
   get(key: string): string | undefined { return (this.db.prepare('SELECT value FROM meta WHERE key=?').get(key) as any)?.value; }
   set(key: string, value: string) { this.db.prepare('INSERT INTO meta VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value); }
+  /** What answers cost today, in micro-dollars. One total for everyone. */
+  spentToday(): bigint { const [day, sum] = (this.get('ai') ?? '').split(':'); return Number(day) === Store.today() ? BigInt(sum!) : 0n; }
+  addSpent(cost: bigint) { this.set('ai', `${Store.today()}:${this.spentToday() + cost}`); }
   addDeposit(did: string, expiry: number) { this.db.prepare('INSERT OR IGNORE INTO deposits (did, expiry) VALUES (?,?)').run(did, expiry); }
   expired(now: number): string[] { return this.db.prepare('SELECT did FROM deposits WHERE swept=0 AND expiry<=?').all(now).map((r: any) => r.did); }
   markSwept(did: string) { this.db.prepare('UPDATE deposits SET swept=1 WHERE did=?').run(did); }

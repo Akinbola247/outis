@@ -16,6 +16,7 @@ import type { ZecDesk } from './zcash.ts';
 export interface Deps {
   store: Store; chain: VaultChain; provider: Provider; signer: NoteSigner; artifacts: Artifacts; models: Model[]; info: GatewayInfo;
   log: (m: string) => void; maxConcurrent?: number;
+  /** The most that answers may cost in a day, in micro-dollars, so nobody can drain the account that pays for the models. */ aiPerDay?: bigint;
   /** Test network only: `asp` and `relayer` base URLs. */
   pool?: Record<string, string>;
   zec?: ZecDesk; credit?: CreditDesk; practice?: PracticeDesk;
@@ -25,7 +26,7 @@ export function createApp(d: Deps) {
   const key: VaultKey = { domain: big(d.info.domain, 'domain'), signer: d.signer.publicKey };
   const sign = (p: Point) => wireSignature(d.signer.sign(key.domain, p));
   const app = new Hono();
-  let running = 0;
+  let running = 0, reserved = 0n;
   app.use('*', cors({ origin: '*', allowHeaders: ['*'], maxAge: 86_400 }));
   app.use('*', bodyLimit({ maxSize: 4_000_000 }));
   app.onError((e, c) => {
@@ -79,7 +80,9 @@ export function createApp(d: Deps) {
     if (asked.stream) throw new Refused(400, 'Streaming is not supported.');
     if (q.cmax.toString() !== model.cap) throw new Refused(400, 'The amount held does not match the price list.');
     if (running >= (d.maxConcurrent ?? 32)) throw new Refused(503, 'The gateway is busy. Try again in a moment.');
-    running++;
+    const most = BigInt(model.cap); // set aside until the real cost is known, so many calls at once cannot pass the limit together
+    if (d.aiPerDay !== undefined && d.store.spentToday() + reserved + most > d.aiPerDay) throw new Refused(503, 'Today’s limit for answers is used up. You were not charged. Try again tomorrow.');
+    running++; reserved += most;
     try {
       if (!(await checkProof(d.artifacts, 'spend', spendSignals(key, q), q.proof))) throw new Refused(400, 'The payment proof is not valid.');
       if (await d.chain.isExiting(q.nullifier)) throw new Refused(409, 'This balance is being cashed out.');
@@ -87,8 +90,10 @@ export function createApp(d: Deps) {
       let upstream: CallResponse['upstream'], cost = 0n;
       try {
         upstream = await d.provider.chat(wire.headers, wire.body);
-        if (upstream.status === 200) cost = costOf(model.price, JSON.parse(upstream.body).usage);
+        if (upstream.status === 200) d.store.addSpent(cost = costOf(model.price, JSON.parse(upstream.body).usage));
+        else d.log(`The model refused a call with status ${upstream.status}.`);
       } catch (e) {
+        d.store.addSpent(most); // the caller pays nothing, but we may be billed for an answer that was cut off
         d.log(`Model call failed: ${(e as Error).message}`);
         upstream = { status: 502, contentType: 'application/json', body: JSON.stringify({ error: { message: 'The model did not answer. You were not charged.' } }) };
       }
@@ -102,7 +107,7 @@ export function createApp(d: Deps) {
       const response: CallResponse = { settlement: { cost: cost.toString(), refund: refund.toString(), signature }, upstream };
       d.store.settle(nf, refund.toString(), signature, JSON.stringify(response));
       return c.json(response);
-    } finally { running--; }
+    } finally { running--; reserved -= most; }
   });
 
   app.post('/v1/recover', async (c) => {

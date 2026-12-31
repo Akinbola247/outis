@@ -14,7 +14,7 @@ const network = process.env.OUTIS_NETWORK ?? 'bsc-testnet';
 const d = JSON.parse(readFileSync(new URL(`deployments/${network}.json`, root), 'utf8'));
 const nearKey = process.env.NEARAI_API_KEY;
 if (!nearKey && d.chainId === 56) throw new Error('Mainnet needs NEARAI_API_KEY. The test model must never take real money.');
-const models = (process.env.OUTIS_MODELS ?? 'z-ai/glm-5.3-flash,Qwen/Qwen3.8-27B,deepseek-ai/DeepSeek-V4.1-Flash-1214').split(',');
+const models = (process.env.OUTIS_MODELS ?? 'z-ai/glm-5.3-flash,deepseek-ai/DeepSeek-V4.1-Flash-1214').split(',');
 const provider = nearKey ? nearProvider(nearKey, models, Number(process.env.MARGIN_BPS ?? 1000)) : testProvider(need('OPERATOR_KEY') as Hex);
 if (!nearKey) console.warn('NEARAI_API_KEY is not set. Using the TEST model: answers are fake and prompts are not private.');
 mkdirSync(new URL('data/', root), { recursive: true });
@@ -40,6 +40,7 @@ const g = await startGateway({
   logRange: BigInt(process.env.LOG_RANGE ?? 1000), zcash,
   credit: { free, freePerDay: Number(process.env.FREE_CREDITS_PER_DAY ?? 100), open,
     google: google ? { clientId: google, keys: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')) } : null, stripe: card ? stripe(card, need('PUBLIC_URL').replace(/\/$/, '')) : null },
+  aiPerDay: nearKey && process.env.AI_PER_DAY ? BigInt(Math.round(Number(process.env.AI_PER_DAY) * 1e6)) : undefined,
   practicePerDay: Number(process.env.PRACTICE_PER_DAY ?? 0),
   pool: pool && !pool.official ? { asp: pool.aspUrl, relayer: pool.relayerUrl } : undefined, web: existsSync(web) ? web.pathname : undefined, exitsFile: new URL('data/nym-exits.json', root).pathname,
 });

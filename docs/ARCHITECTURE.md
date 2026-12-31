@@ -23,7 +23,7 @@ C = balance·G + deposit·L + nk·K + r·H
 
 The operator signs `C` without learning what is in it. To spend, the wallet proves in zero knowledge that it holds a signed note with enough in it, reveals the note's nullifier `Poseidon(nk)`, and supplies a new commitment worth `balance − hold`. The nullifier stops a second spend. Nothing links it to the signed note.
 
-`hold` is the most a call to that model can cost, a few cents. Everyone using a model holds the same amount, so it identifies nobody. The gateway keeps it small by limiting the size of a request and cutting calls off after three minutes. A changed client that still runs over the hold is charged it and gets no answer.
+`hold` is the most a call to that model can cost, a few cents. Everyone using a model holds the same amount, so it identifies nobody. The gateway keeps it small by limiting the size of a request and cutting calls off after 75 seconds. A changed client that still runs over the hold is charged it and gets no answer.
 
 **The refund needs no second proof.** Commitments add up, so the operator turns the new note into one worth `refund` more by adding `refund·G`, then signs the result. The wallet knows the refund and can open the new note.
 
