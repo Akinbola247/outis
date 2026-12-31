@@ -24,7 +24,7 @@ export function SignIn({ offer, testnet, net, busy, onBegin }: { offer: CreditIn
       <header><button className="brand" aria-label="Outis, back to the front page" onClick={() => closeSignIn()}><Eye /><span>Outis</span>{testnet && <em>Testnet</em>}</button></header>
       <div>
         <h1 ref={title} tabIndex={-1}>Come in, nobody.</h1>
-        <p className="lead">{google ? `Sign in to get your balance back${gift && `, or start with ${gift} of free credit`}.` : gift ? `Start with ${gift} of free credit.` : 'Load a balance, then ask.'}</p>
+        <p className="lead">{google ? `Sign in to pick up where you left off${gift && ', or start free'}.` : gift ? 'Your first questions are free.' : 'Load a balance, then ask.'}</p>
         <div className="ways" aria-busy={busy}>
           {google && <button className="google" disabled={busy} onClick={() => onBegin('google')}><Google />Continue with Google</button>}
           {open && <button className={google ? '' : 'primary'} disabled={busy} onClick={() => onBegin('free')}>Start free, no account</button>}
