@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GatewayInfo, Receipt } from '@outis/core';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
-import { money, usd, type Engine, type Stage, type Turn } from './engine.ts';
+import { money, usd, type Engine, type Turn } from './engine.ts';
 import type { Status } from './net.ts';
-import { Trip } from './Paths.tsx';
-import { Copy, Dot, Icon, Sticker } from './ui.tsx';
+import { Copy, Dot, Icon, Mark, Sticker, useNow } from './ui.tsx';
 
 const STARTERS = [
   ['clause', 'Check a leaked document', 'What to verify, and how', 'Somebody sent me this document. Say what looks genuine, what looks off, and how to check it without exposing who sent it.\n\n'],
@@ -50,7 +49,7 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
   return (
     <div className="thread">
       <div className="turns"><div>
-        {turns.map((t, i) => <TurnView key={i} t={t} stage={s.asking?.chat === chat && i === turns.length - 1 ? s.asking : null} status={status} test={(info?.provider ?? engine.config.provider) === 'test'} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
+        {turns.map((t, i) => <TurnView key={i} t={t} waiting={s.asking?.chat === chat && i === turns.length - 1} status={status} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
         <div ref={end} /></div>
       </div>
       <div className="dock">{strip}{composer}{small}</div>
@@ -58,14 +57,20 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
   );
 }
 
-function TurnView({ t, stage, status, test, again }: { t: Turn; stage: { stage: Stage; since: number } | null; status: Status; test: boolean; again?: () => void }) {
+const WORDS = ['Thinking…', 'Crunching…', 'Working it out…', 'Putting it together…'];
+/** The whole wait, in one line. What happens meanwhile is on the Privacy page and in the record under the answer. */
+function Thinking({ connecting }: { connecting: boolean }) {
+  const [from] = useState(Date.now), passed = useNow() - from;
+  return <p className="thinking" role="status" aria-label="Thinking"><Mark size={22} /><span aria-hidden="true">{WORDS[Math.max(0, Math.floor(passed / 5000)) % WORDS.length]}</span>{connecting && passed > 15_000 && <small>This one can take a minute.</small>}</p>;
+}
+function TurnView({ t, waiting, status, again }: { t: Turn; waiting: boolean; status: Status; again?: () => void }) {
   return (
     <article>
       <p className="question">{t.q}</p>
       {/* Pictures are dropped: loading one would go around the mixnet and tell its server that you are here. */}
       {t.a !== undefined && <div className="answer"><Markdown remarkPlugins={[gfm]} disallowedElements={['img']} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a> }}>{t.a}</Markdown></div>}
       {t.error && <p className="failed" role="alert">{t.error}</p>}
-      {t.a === undefined && !t.error && (stage ? <Trip leg={stage.stage === 'connect' && status.state === 'ready' ? 'prepare' : stage.stage} since={stage.since} step={status.step} attempt={status.attempt} test={test} /> : <p className="working">No answer arrived. Your balance is up to date.</p>)}
+      {t.a === undefined && !t.error && (waiting ? <Thinking connecting={status.state === 'connecting'} /> : <p className="working">No answer arrived. Your balance is up to date.</p>)}
       <div className="under">{t.a !== undefined && <Copy text={t.a} label="Copy answer" />}{t.a === undefined && again && <button className="link" onClick={again}>Ask again</button>}</div>
       {t.receipt && <Seen r={t.receipt} direct={status.route === 'direct'} />}
     </article>

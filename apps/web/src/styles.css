@@ -153,17 +153,6 @@ code { font-family: var(--code); }
 .learns dt { font-weight: 700; } .learns dd { color: var(--soft); margin-top: 4px; max-width: 52ch; }
 .page .roads { --gap: 26px; } .page .stop { flex-direction: column; align-items: flex-start; gap: 8px; } .page .stop small { display: none; }
 
-/* The wait */
-.trip { margin-top: 24px; padding: 22px 22px 18px; border: 2px solid var(--ink); border-radius: 16px; background: var(--paper); }
-.trip ol { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 20px; }
-.trip li { position: relative; display: grid; justify-items: center; gap: 6px; font-size: .8125rem; color: var(--muted); text-align: center; }
-.trip li i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--side); color: var(--muted); z-index: 1; transition: background .4s, color .4s; } .trip li .mark { color: inherit; }
-.trip .lit { color: var(--ink); } .trip .lit i { background: var(--blue); color: #fff; }
-.trip em { position: absolute; top: 21px; left: calc(50% + 22px); width: calc(100% - 44px); height: 2px; background: var(--line); }
-.trip em.moving { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 0) 0 0 / 12px 2px; animation: trip .8s linear infinite; } .trip.back em.moving { animation-direction: reverse; }
-@keyframes trip { to { background-position-x: 12px; } }
-.trip p { display: flex; justify-content: space-between; gap: 16px; } .trip b { font-weight: 600; } .trip time { color: var(--muted); } .trip .note { margin-top: 2px; min-height: 2.9em; }
-
 /* Shell */
 .app { display: grid; grid-template-columns: 284px minmax(0, 1fr); height: 100dvh; }
 aside { background: var(--side); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
@@ -249,6 +238,8 @@ article { margin-bottom: 36px; }
 .answer blockquote { margin-inline: 0; padding-left: 16px; border-left: 2px solid var(--line); color: var(--muted); }
 .answer table { display: block; overflow-x: auto; }
 .working { margin-top: 24px; color: var(--muted); }
+.thinking { margin-top: 24px; min-height: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-weight: 600; } .thinking .mark { animation: wait 1s ease-in-out infinite alternate; }
+.thinking small { font-size: .875rem; font-weight: 400; color: var(--muted); }
 time { font-variant-numeric: tabular-nums; }
 article .failed { margin-top: 24px; }
 .under { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; font-size: .875rem; color: var(--muted); }
@@ -379,7 +370,7 @@ legend { margin-bottom: 8px; padding: 0; }
   .meet { grid-row: 5; grid-column: 2; margin: -14px 0 0; padding: 0; border: 0; align-items: flex-start; }
   .stop.vault::before { content: ''; position: absolute; right: 100%; top: 50%; width: 17px; border-top: 2px dashed var(--accent); }
   .learns { grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; } .tests { grid-template-columns: minmax(0, 1fr); }
-  .trip { padding: 16px 12px 14px; } .seen li { grid-template-columns: minmax(0, 1fr); }
+  .seen li { grid-template-columns: minmax(0, 1fr); }
 }
 @keyframes fall { to { background-position-y: 10px; } }
 @media (max-width: 560px) { .hero footer { min-height: 42px; } .hero nav .plain { display: none; } .zec { flex-direction: column; } .zec > div:last-child { width: 100%; } .box { padding: 16px 12px 12px 16px; } .record header h2 { font-size: 1.0625rem; } .record header button { padding-inline: 11px; font-size: .9375rem; white-space: nowrap; } .who-asks { gap: 2px; } .who-asks button { padding-inline: 13px; } .record dl > div { grid-template-columns: 74px minmax(0, 1fr); gap: 8px; } }

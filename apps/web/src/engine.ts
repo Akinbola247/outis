@@ -27,7 +27,6 @@ export interface Exit { nullifier: string; balance: string; to: Address; readyAt
 export interface Turn { q: string; a?: string; receipt?: Receipt; error?: string }
 export interface Chat { id: string; title: string; at: number; turns: Turn[] }
 /** What a question is waiting for. */
-export type Stage = 'connect' | 'credit' | 'prepare' | 'answer' | 'check';
 export type Stored = Omit<Note, 'did' | 'bal' | 'sig'> & { did: string; bal: string; sig?: { R8x: string; R8y: string; S: string } };
 export interface State {
   v: 1; seed: string; nextSalt: number; role: 'purse' | 'allowance'; name?: string;
@@ -39,7 +38,7 @@ export interface State {
   /** Asked not to be reminded about backups. */ later?: boolean; /** The next backup may replace one that can't be opened. */ fresh?: boolean;
   /** What the newest backup covers. */ saved?: { how: 'file' | 'google'; mark: string[] };
   /** What the getting-started list cannot tell from the rest. */ tour?: { checked?: boolean; /** Funded through Privacy Pools or with shielded ZEC. */ private?: boolean; hidden?: boolean };
-  notice?: string; chats: Chat[]; asking: { chat: string; stage: Stage; since: number } | null;
+  notice?: string; chats: Chat[]; asking: { chat: string } | null;
 }
 const RECALL = 12 * 1024, ROOM = MAX_BODY / 2 - 8192, size = (t: string) => new TextEncoder().encode(t).length;
 const same = (a: Stored, b: Stored) => a.seed === b.seed && a.did === b.did;
@@ -70,13 +69,7 @@ export class Engine {
     }
     // Logging out in one tab logs out the others, or they would write the wallet back.
     addEventListener('storage', (e) => { if ((e.key === this.#key || e.key === null) && e.newValue === null) this.#leave(); });
-    this.client = new OutisClient(config.gatewayUrl, async (...a) => {
-      const paying = String(a[0]).endsWith('/v1/call');
-      if (paying) this.#stage('answer');
-      const r = await fetch(...a);
-      if (paying) this.#stage('check');
-      return r;
-    }, this.prover);
+    this.client = new OutisClient(config.gatewayUrl, (...a) => fetch(...a), this.prover);
     this.ai = new PrivateAI(this.client);
     const p = config.pool;
     nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [`${config.gatewayUrl}/v1/seen`, 'Address check'], [`${config.gatewayUrl}/v1/practice`, 'Test BNB'], [config.rpcUrl, 'BNB Chain'],
@@ -334,7 +327,6 @@ export class Engine {
   }
 
   // ── Ask ──
-  #stage(stage: Stage) { this.update((s) => { if (s.asking) s.asking.stage = stage; }); }
   /** Puts the question on screen at once and answers it as soon as the network and a balance are ready. Returns the conversation. */
   ask(q: string, chat: string = crypto.randomUUID(), /** Replaces this turn and what follows it. */ again?: number): string {
     let at = 0;
@@ -343,7 +335,7 @@ export class Engine {
       if (!c) s.chats.unshift(c = { id: chat, title: titleOf(q), at: 0, turns: [] });
       if (again !== undefined) c.turns.length = again;
       c.at = Date.now(); at = c.turns.push({ q }) - 1;
-      s.asking = { chat, stage: 'connect', since: Date.now() };
+      s.asking = { chat };
     });
     void this.#answer(q, chat, at).finally(() => this.update((s) => { s.asking = null; }));
     return chat;
@@ -356,7 +348,7 @@ export class Engine {
       await connect();
       // The slowest part of a first question, so it runs beside the rest. If it fails, the question tries again and says why.
       void this.client.info().then(({ models: m }) => this.ai.verify((m.find((x) => x.id === this.state.model) ?? m[0]!).id)).catch(() => {});
-      if (this.state.free?.step === 'claim') { this.#stage('credit'); await this.credits.run(); }
+      if (this.state.free?.step === 'claim') await this.credits.run();
       const { models } = await this.client.info(), model = models.find((m) => m.id === this.state.model) ?? models[0]!, cap = BigInt(model.cap);
       // Credit goes first, because it cannot be withdrawn, then whatever expires soonest.
       const p = this.state.purses.filter((x) => BigInt(x.note.bal) >= cap).sort((a, b) => a.expiry - b.expiry)[0];
@@ -367,7 +359,6 @@ export class Engine {
         if ((room -= size(t.q) + size(t.a)) < 0) break;
         messages.unshift({ role: 'user', content: t.q }, { role: 'assistant', content: t.a });
       }
-      this.#stage('prepare');
       const mine = (s: State) => s.purses.find((x) => same(x.note, p.note))!;
       const r = await this.ai.ask({ get: () => unpack(mine(this.state).note), set: (n: Note) => this.update((s) => { mine(s).note = pack(n); }) }, model.id, messages);
       set({ a: r.text, receipt: r.receipt });

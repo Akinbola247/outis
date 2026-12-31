@@ -2,9 +2,7 @@
 // which are the same for every visitor. Every request is recorded so the user can see where it went.
 export type Route = 'mixnet' | 'direct' | 'files';
 export interface Flow { id: number; at: number; route: Route; /** Went over the connection for things that could name someone. */ named?: boolean; what: string; host: string; ms?: number; bytes?: number; ok?: boolean }
-/** `step` is how far the newest attempt to connect has come, and `attempt` which one that is. */
-export type Step = 'client' | 'route' | 'reply';
-export type Status = { state: 'connecting' | 'ready' | 'resting' | 'failed'; route: Route; detail?: string; step?: Step; attempt?: number; /** How long connecting took. */ took?: number };
+export type Status = { state: 'connecting' | 'ready' | 'resting' | 'failed'; route: Route; detail?: string; /** How long connecting took. */ took?: number };
 
 const FILES = /^\/(assets|circuits|pool-circuits)\/|^\/(config\.json|favicon\.svg)?$/;
 const flows: Flow[] = [], listeners = new Set<() => void>();
@@ -38,17 +36,16 @@ class Line {
   connect(): Promise<typeof fetch> {
     return (this.#open ??= (async () => {
       if (direct) { this.#set({ state: 'ready', route: 'direct' }); return native; }
-      this.#set({ state: 'connecting', route: 'mixnet', step: 'client', attempt: 1 });
+      this.#set({ state: 'connecting', route: 'mixnet' });
       const start = Date.now();
-      for (let round = 1, before = 0; ; round++) try {
+      for (let round = 1; ; round++) try {
         const { race } = await import('./tunnel.ts');
-        const t = await race(exits, first, this.atOnce, (step, attempt) => { if (before + attempt >= (this.status.attempt ?? 1)) this.#set({ state: 'connecting', route: 'mixnet', step, attempt: before + attempt }); });
+        const t = await race(exits, first, this.atOnce);
         this.#tunnel = t; this.#failures = 0; this.n++; this.#heard = this.#used = Date.now();
         this.#set({ state: 'ready', route: 'mixnet', took: Date.now() - start });
         return t.fetch;
       } catch (e) {
         if (round < ROUNDS && navigator.onLine) {
-          before = this.status.attempt ?? before;
           await new Promise((r) => setTimeout(r, 2000 * round));
           // Exits come and go, so ask our server again which ones work.
           exits = await native('/config.json', { cache: 'no-store' }).then((r) => r.json()).then((c) => c.exits ?? exits).catch(() => exits);

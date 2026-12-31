@@ -40,7 +40,7 @@ const NEXT_AFTER = 15_000, ATTEMPTS = 12, SETUP = 30_000, CARRY = 45_000, PATIEN
 /** Attempts under way in this page. */
 let trying = 0;
 /** Connects through whichever exit first brings back `test`. Later exits are chosen from the whole network, in case the list is bad. */
-export function race(exits: string[], test: string, atOnce: number, onStep: (step: 'client' | 'route' | 'reply', attempt: number) => void): Promise<Tunnelled> {
+export function race(exits: string[], test: string, atOnce: number): Promise<Tunnelled> {
   const list = [...exits].sort(() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32 - 0.5), running = new Map<Attempt, () => void>();
   return new Promise((won, lost) => {
     let started = 0, pending = 0, over = false;
@@ -50,17 +50,15 @@ export function race(exits: string[], test: string, atOnce: number, onStep: (ste
       started++; trying++;
       let counted = true;
       const free = () => { if (counted) { counted = false; trying--; } };
-      const exit = started <= ATTEMPTS - 3 ? list.splice(list.findIndex((x) => !taken.has(x)), 1).find((x) => !taken.has(x)) : undefined, number = started, times = number >= PATIENT_FROM ? 2 : 1, step = (s: 'client' | 'route' | 'reply') => { if (!over) onStep(s, number); };
+      const exit = started <= ATTEMPTS - 3 ? list.splice(list.findIndex((x) => !taken.has(x)), 1).find((x) => !taken.has(x)) : undefined, times = started >= PATIENT_FROM ? 2 : 1;
       let a: Attempt | undefined;
-      pending++; step('client'); if (exit) taken.add(exit);
+      pending++; if (exit) taken.add(exit);
       try {
         try { a = await open(!!exit); } finally { pending--; }
         if (over) throw new Error('Another attempt was faster.');
         running.set(a, free);
         const h = a.handle;
-        step('route');
         await inTime(h.setupMixTunnel({ preferredIpr: exit, clientId: `outis-${crypto.randomUUID()}`, connectTimeoutMs: SETUP * times, iprAttemptTimeoutMs: 10_000 * times, dnsTimeoutMs: 8_000 * times }), SETUP * times);
-        step('reply');
         const r = await inTime(h.mixFetch(test, { method: 'GET', headers: {} }), CARRY * times) as { status: number };
         if (r.status !== 200) throw new Error('No answer.');
         if (over) throw new Error('Another attempt was faster.');
