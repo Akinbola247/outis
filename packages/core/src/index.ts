@@ -6,3 +6,4 @@ export * from './wire.ts';
 export * from './client.ts';
 export * from './ai.ts';
 export * from './evidence.ts';
+export * from './nvidia.ts';

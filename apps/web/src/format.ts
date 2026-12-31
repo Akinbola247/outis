@@ -1,6 +1,7 @@
 // Text helpers small enough for the first screen, which shows before the wallet code has loaded.
 export function short(e: unknown): string {
-  const x = e as { shortMessage?: string; message?: string };
+  let x = e as { shortMessage?: string; message?: string; cause?: unknown };
+  while (/^(connection error|fetch failed)/i.test(x.message ?? '') && x.cause) x = x.cause as typeof x; // libraries hide what happened behind these
   return (x.shortMessage ?? x.message ?? String(e)).split('\n')[0]!.slice(0, 240);
 }
 /** Micro-dollars to text. Small charges keep all six digits so a receipt always adds up; the rest is rounded to a cent. */

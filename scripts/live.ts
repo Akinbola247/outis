@@ -26,7 +26,7 @@ const close = async (p: Page) => { if (await p.locator('dialog[open]').isVisible
 let code = 1;
 try {
   const me = await open('Asker', HOME); await me.getByRole('button', { name: 'Sign in', exact: true }).click(); await me.getByText('Pay with crypto').click();
-  await me.getByText('Ask someone else to pay').click(); await me.getByText('$1', { exact: true }).click(); await me.getByRole('button', { name: 'Continue' }).click();
+  await me.getByText('Ask someone else to pay').click(); await me.getByText('$1', { exact: true }).click(); await me.getByRole('button', { name: 'Continue', exact: true }).click();
   const link = await until('the payment link', 8, async () => await me.locator('dialog[open] .copy code').isVisible() && me.locator('dialog[open] .copy code').innerText()); done('Made a payment link for $1', { who: 'Asker' }); await shot(me, '1-link');
   const them = await open('Payer', link); await them.getByRole('button', { name: 'Pay with our test BNB' }).click();
   await until('the payment', 15, () => them.getByText('Paid $1.00 for somebody').isVisible()); done('Paid inside the pool', { who: 'Payer', detail: 'BNB Chain shows no payer, recipient or amount' }); await shot(them, '2-paid'); await them.context().close(); delete people.Payer;

@@ -48,7 +48,7 @@ A cancelled exit also records the next note onchain. If the operator had withhel
 
 ## One question
 
-1. The wallet checks the attestation of the model's machines and encrypts the question to them. The check needs records from Intel, AMD and NVIDIA. The gateway collects them and sends them with the report, because fetching each through the mixnet would take minutes. They are signed by those companies, and the wallet checks the signatures against keys that ship with the app, so the gateway cannot fake one. If any is missing, the wallet asks the company itself.
+1. The wallet checks the attestation of the model's machines and encrypts the question to them. The check needs records from Intel, AMD and NVIDIA. The gateway collects them and sends them with the report, because fetching each through the mixnet would take minutes. They are signed by those companies, and the wallet checks the signatures, so the gateway cannot fake one. NVIDIA changes its signing keys every few hours, so the gateway sends the current key as well, with NVIDIA's certificate for it. The wallet checks that certificate against one NVIDIA authority that ships with the app. If any is missing, the wallet asks the company itself.
 2. It proves the payment and sends both through Nym to `/v1/call`.
 3. The gateway verifies the proof, stores the nullifier and forwards the ciphertext.
 4. NEAR AI reports token counts. The gateway charges for those and signs the refund.

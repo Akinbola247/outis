@@ -77,7 +77,7 @@ export class Engine {
       if (paying) this.#stage('check');
       return r;
     }, this.prover);
-    this.ai = new PrivateAI(this.client, () => import('./nvidia-keys.json').then((k) => k.default));
+    this.ai = new PrivateAI(this.client);
     const p = config.pool;
     nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [`${config.gatewayUrl}/v1/seen`, 'Address check'], [`${config.gatewayUrl}/v1/practice`, 'Test BNB'], [config.rpcUrl, 'BNB Chain'],
       ['https://api.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://certificates.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://kdsintf.amd.com', 'Hardware proof (AMD)'], ['https://nras', 'Hardware proof (NVIDIA)'],
@@ -140,7 +140,11 @@ export class Engine {
     this.#funding = true;
     try {
       this.update((s) => { if (s.funding) s.funding.error = undefined; });
-      while (this.state.funding && this.state.funding.step !== 'done') await this.#fundStep(this.state.funding);
+      for (let step = '', tries = 0; this.state.funding && this.state.funding.step !== 'done';) {
+        if (this.state.funding.step !== step) { step = this.state.funding.step; tries = 0; }
+        // Every step can be repeated, so a lost packet or a relayer's bad moment should not need a person.
+        try { await this.#fundStep(this.state.funding); } catch (e) { if (++tries === 3 || this.state.funding?.step !== step) throw e; await sleep(8000 * tries); }
+      }
       this.update((s) => { s.funding = null; });
     } catch (e) {
       this.update((s) => { if (s.funding) s.funding.error = short(e); });

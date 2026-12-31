@@ -4,7 +4,7 @@
 import { InferenceClient } from '@nearai/inference-sdk';
 import { recoverMessageAddress } from 'viem';
 import { sha256Hex } from './curve.ts';
-import { EvidenceDesk, VENDORS, type VendorKeys } from './evidence.ts';
+import { EvidenceDesk, VENDORS } from './evidence.ts';
 import type { Note } from './notes.ts';
 import type { OutisClient, Paid } from './client.ts';
 import { costOf, MAX_OUTPUT, type Model, type Usage } from './wire.ts';
@@ -48,11 +48,10 @@ const post = (i: RequestInfo | URL, o?: RequestInit) => new Request(i, o);
  * Replacing the global means no library can send traffic around the mixnet.
  */
 export class PrivateAI {
-  readonly #client: OutisClient; readonly #near: InferenceClient; readonly #base: string; readonly #evidence: EvidenceDesk;
+  readonly #client: OutisClient; readonly #near: InferenceClient; readonly #base: string; readonly #evidence = new EvidenceDesk();
   #job?: { purse: Purse; paid?: Paid; body?: string };
   #queue: Promise<unknown> = Promise.resolve();
-  constructor(client: OutisClient, /** NVIDIA's signing keys, shipped with the app. Without them they are fetched from NVIDIA. */ keys?: () => Promise<VendorKeys>) {
-    this.#evidence = new EvidenceDesk(keys);
+  constructor(client: OutisClient) {
     this.#client = client;
     this.#base = `${client.url}/ai/v1`;
     this.#near = new InferenceClient({ baseUrl: this.#base, apiKey: 'outis', e2ee: true });

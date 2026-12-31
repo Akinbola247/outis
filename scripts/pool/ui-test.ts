@@ -27,7 +27,7 @@ try {
   const until = async (p: Page, done: () => Promise<boolean>) => { for (const end = Date.now() + 150_000; !(await done());) { if (Date.now() > end) throw new Error('Took too long'); const b = p.getByRole('button', { name: 'Try again' }).first(); if (await b.isVisible()) await b.click().catch(() => {}); await p.waitForTimeout(500); } };
 
   const me = await device(); await me.goto(HOME); await me.getByRole('button', { name: 'Sign in', exact: true }).click(); await me.getByText('Pay with crypto').click();
-  await me.getByText('Ask someone else to pay').click(); await shot(me, 'pay-1-ways'); await me.getByText('$1', { exact: true }).click(); await me.getByRole('button', { name: 'Continue' }).click();
+  await me.getByText('Ask someone else to pay').click(); await shot(me, 'pay-1-ways'); await me.getByText('$1', { exact: true }).click(); await me.getByRole('button', { name: 'Continue', exact: true }).click();
   await me.getByText('Send this link to whoever pays').waitFor(); await shot(me, 'pay-2-link'); const link = await me.locator('dialog[open] .copy code').innerText();
   await me.reload(); await me.locator('.progress').getByText('waiting for somebody to pay').waitFor(); check(true, 'the link is still waited for after a reload');
 
