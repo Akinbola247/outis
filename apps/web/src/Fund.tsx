@@ -27,7 +27,7 @@ export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: G
         {!f && <>
           {option('straight', 'BNB from your wallet', 'About a minute', 'Anyone can see that you funded Outis, but not what you ask or when. You can withdraw what you don’t use.')}
           {pool && option('pool', 'BNB, privately', pool.official ? 'Up to an hour' : '5 to 10 minutes', 'Goes through Privacy Pools first, so nobody can link the balance to your wallet. It runs in the background.')}
-          {pool && option('asked', 'Ask someone else to pay', 'When they do', 'You get a link for an editor, a client or a friend. They pay from inside Privacy Pools and don’t learn who you are. BNB Chain shows neither of you.')}
+          {pool && option('asked', 'Ask someone else to pay', 'When they do', 'You get a link for an editor, a client or a friend. They pay from inside Privacy Pools and don’t learn who you are. BNB Chain shows no link between you.')}
           {zcash && option('zec', 'Shielded ZEC', zcash === 'main' ? 'About 12 minutes' : 'About 5 minutes', 'Your payment is hidden on Zcash. Outis then makes the deposit, so for a few minutes you are trusting us with it.')}</>}
       </fieldset>
       {way === 'card' ? <PayCard key={String(amount)} engine={engine} amount={amount} close={close} /> : <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(amount, way); }}>Continue</button>}

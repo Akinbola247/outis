@@ -8,8 +8,8 @@ import { Trip } from './Paths.tsx';
 import { Copy, Dot, Icon, Sticker } from './ui.tsx';
 
 const STARTERS = [
-  ['clause', 'Check a contract clause', 'What it commits you to', 'Here is a clause from a contract. Say in plain words what it commits us to, and what is unusual about it.\n\n'],
-  ['notes', 'Summarise sensitive notes', 'Five points, every date kept', 'Summarise these notes in five short points. Keep every date and number.\n\n'],
+  ['clause', 'Check a leaked document', 'What to verify, and how', 'Somebody sent me this document. Say what looks genuine, what looks off, and how to check it without exposing who sent it.\n\n'],
+  ['notes', 'Summarise an interview', 'Five points, nobody named', 'Summarise this interview in five short points. Leave out names and anything else that could identify the person.\n\n'],
   ['code', 'Review unreleased code', 'Security problems, worst first', 'Review this code for security problems. List the most serious one first.\n\n'],
 ] as const;
 const greeting = () => { const h = new Date().getHours(); return `Good ${h < 5 ? 'evening' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}`; };
