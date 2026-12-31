@@ -14,7 +14,7 @@ PUBLIC_URL = "https://outis-testnet.fly.dev"
 OPEN_CREDIT = "1" # testnet only: anyone can start with free credit, without signing in
 AI_PER_DAY = "0.20" # the most real answers may cost in a day, in dollars. Whatever people hold, the NEAR account cannot drain faster
 FREE_CREDIT = "0.10" # hundreds of questions
-FREE_CREDITS_PER_DAY = "100"
+FREE_CREDITS_PER_DAY = "2000" # AI_PER_DAY already caps what they can cost
 PRACTICE_PER_DAY = "10" # testnet only: test BNB for $1 practice deposits, from the operator's own balance
 
 [mounts]
