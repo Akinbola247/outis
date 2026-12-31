@@ -50,7 +50,7 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
   return (
     <div className="thread">
       <div className="turns"><div>
-        {turns.map((t, i) => <TurnView key={i} t={t} stage={s.asking?.chat === chat && i === turns.length - 1 ? s.asking : null} status={status} test={(info?.provider ?? engine.config.provider) === 'test'} first={s.chats.length === 1 && i === 0} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
+        {turns.map((t, i) => <TurnView key={i} t={t} stage={s.asking?.chat === chat && i === turns.length - 1 ? s.asking : null} status={status} test={(info?.provider ?? engine.config.provider) === 'test'} again={i === turns.length - 1 && !s.asking ? () => engine.ask(t.q, chat!, i) : undefined} />)}
         <div ref={end} /></div>
       </div>
       <div className="dock">{strip}{composer}{small}</div>
@@ -58,7 +58,7 @@ export function Chat({ engine, chat, draft, setChat, info, net, status, strip, o
   );
 }
 
-function TurnView({ t, stage, status, test, first, again }: { t: Turn; stage: { stage: Stage; since: number } | null; status: Status; test: boolean; /** The very first answer opens its record by itself. */ first: boolean; again?: () => void }) {
+function TurnView({ t, stage, status, test, again }: { t: Turn; stage: { stage: Stage; since: number } | null; status: Status; test: boolean; again?: () => void }) {
   return (
     <article>
       <p className="question">{t.q}</p>
@@ -67,15 +67,15 @@ function TurnView({ t, stage, status, test, first, again }: { t: Turn; stage: { 
       {t.error && <p className="failed" role="alert">{t.error}</p>}
       {t.a === undefined && !t.error && (stage ? <Trip leg={stage.stage === 'connect' && status.state === 'ready' ? 'prepare' : stage.stage} since={stage.since} step={status.step} attempt={status.attempt} test={test} /> : <p className="working">No answer arrived. Your balance is up to date.</p>)}
       <div className="under">{t.a !== undefined && <Copy text={t.a} label="Copy answer" />}{t.a === undefined && again && <button className="link" onClick={again}>Ask again</button>}</div>
-      {t.receipt && <Seen r={t.receipt} direct={status.route === 'direct'} open={first} />}
+      {t.receipt && <Seen r={t.receipt} direct={status.route === 'direct'} />}
     </article>
   );
 }
 /** Who handled one answer and what each of them got, from the request that really went out, and the bill. */
-function Seen({ r, direct, open }: { r: Receipt; direct: boolean; open: boolean }) {
+function Seen({ r, direct }: { r: Receipt; direct: boolean }) {
   const x = r.sent, hardware = r.signedBy === 'hardware';
   return (
-    <details className="slip" open={open}>
+    <details className="slip">
       <summary><Icon name="shield" /><span>Who saw this?</span><b>{usd(r.cost, true)}</b></summary>
       <ul className="seen">
         <li><b>{direct ? 'The network' : 'Nym mixnet'}</b><p>{direct ? 'Direct connection. Your address was visible.' : 'The first node saw your address and sealed packets. Nobody after it saw your address.'}</p></li>
