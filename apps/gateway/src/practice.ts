@@ -7,7 +7,7 @@ import { Store } from './db.ts';
 import { Refused } from './refused.ts';
 
 /** The most one practice run may take, and what always stays with the operator to answer dishonest exits. */
-export const PRACTICE_MAX = 6n * 10n ** 15n, PRACTICE_RESERVE = 12n * 10n ** 15n;
+export const PRACTICE_MAX = 6n * 10n ** 15n, PRACTICE_RESERVE = 5n * 10n ** 15n;
 export class PracticeDesk {
   constructor(private readonly store: Store, private readonly chain: VaultChain, private readonly perDay: number) {}
   async give(q: { to?: unknown; value?: unknown }): Promise<{ sent: true }> {
