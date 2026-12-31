@@ -108,8 +108,8 @@ The last step needed the page to be opened again, because its mixnet connection 
 
 | Contract on BSC testnet | Address |
 |---|---|
-| OutisVault | [0xf529ecc6aad5093c190b3520d0b1947601126fe2](https://testnet.bscscan.com/address/0xf529ecc6aad5093c190b3520d0b1947601126fe2) |
-| OutisFunder | [0x94d8d16e2b8622707faf5cac5a7e452231f35f5f](https://testnet.bscscan.com/address/0x94d8d16e2b8622707faf5cac5a7e452231f35f5f) |
+| OutisVault | [0xf529ecc6aad5093c190b3520d0b1947601126fe2](https://testnet.bscscan.com/address/0xf529ecc6aad5093c190b3520d0b1947601126fe2), [verified source](https://repo.sourcify.dev/97/0xf529ecc6aad5093c190b3520d0b1947601126fe2) |
+| OutisFunder | [0x94d8d16e2b8622707faf5cac5a7e452231f35f5f](https://testnet.bscscan.com/address/0x94d8d16e2b8622707faf5cac5a7e452231f35f5f), [verified source](https://repo.sourcify.dev/97/0x94d8d16e2b8622707faf5cac5a7e452231f35f5f) |
 | Test dollar | [0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4](https://testnet.bscscan.com/address/0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4) |
 | Privacy Pools v2, our test copy | [0x99a620981658Cb4787D7dB5A907896119d9f2A17](https://testnet.bscscan.com/address/0x99a620981658Cb4787D7dB5A907896119d9f2A17) |
 
