@@ -79,6 +79,11 @@ try {
   const one = current = await device(undefined, 'person-1', true), { p } = one;
   await p.goto(HOME); await p.getByText('Ask as nobody.').waitFor(); await shot(p, '1-welcome'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-welcome-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
   check(await p.getByRole('button', { name: 'Continue with Google' }).count() === 0, 'the landing page asks nobody to sign in');
+  const scheme = () => p.evaluate(() => getComputedStyle(document.documentElement).colorScheme); await p.emulateMedia({ colorScheme: 'dark' }); check(await scheme() === 'light', 'light, whatever the system says');
+  await p.getByRole('button', { name: 'Switch to dark mode' }).click(); await p.reload(); await p.getByRole('button', { name: 'Switch to light mode' }).waitFor(); check(await scheme() === 'dark', 'dark once somebody chooses it, also after a reload'); await shot(p, '1-welcome-dark');
+  await p.getByRole('button', { name: 'Switch to light mode' }).click(); await p.emulateMedia({ colorScheme: 'light' });
+  const typed = () => p.getByLabel('Your question').inputValue(), early = await typed(); await p.waitForFunction((v) => (document.getElementById('try') as HTMLTextAreaElement).value !== v, early); await p.getByLabel('Your question').click();
+  const whole = await typed(); await p.waitForTimeout(400); check(whole.endsWith('?') && whole === await typed(), 'the demo plays by itself, and hands over the whole question when touched');
   await p.getByLabel('Your question').fill('typed before signing in'); await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.getByText('Come in, nobody.').waitFor(); await shot(p, '1-sign-in'); if (shots) { await p.setViewportSize({ width: 390, height: 800 }); await shot(p, '1-sign-in-phone'); await p.setViewportSize({ width: 1280, height: 800 }); }
   await p.goBack(); check(await p.getByLabel('Your question').inputValue() === 'typed before signing in', 'the back button returns to the landing page, with what was typed'); await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   let t = Date.now();
@@ -125,7 +130,10 @@ try {
   };
   const leave = async (q: Page, shared = false) => { await menu(q); await q.getByText('Your balance is saved').waitFor(); if (shared) { await q.getByText('Shared computer?').click(); await shot(q, '14-log-out-shared'); } await q.locator('dialog[open]').getByRole('button', { name: 'Log out' }).click(); await q.getByText('Ask as nobody.').waitFor(); };
   const back = async (q: Page, pass: string) => { await q.getByText('Welcome back').waitFor(); await q.getByLabel('Passphrase').fill(pass); await q.getByRole('button', { name: 'Open', exact: true }).click(); await q.locator('dialog[open]').waitFor({ state: 'detached' }); };
-  const three = current = await device(undefined, 'person-2'), q3 = three.p; await asked(q3, 'asked before signing in');
+  const three = current = await device(undefined, 'person-2'), q3 = three.p;
+  await q3.goto(HOME); await q3.getByLabel('Your question').evaluate((e) => { e.dataset.first = 'yes'; }); await q3.getByLabel('Your question').fill('typed while the wallet loads'); await q3.waitForFunction(() => performance.getEntriesByType('resource').some((x) => /\/App-[^/]*\.js/.test(x.name))); await q3.waitForLoadState('networkidle'); await q3.waitForTimeout(1500);
+  check(await q3.evaluate(() => { const e = document.activeElement as HTMLTextAreaElement; return e.dataset.first === 'yes' && e.value === 'typed while the wallet loads'; }), 'the wallet loads without touching what somebody is typing');
+  await asked(q3, 'asked before signing in');
   check((await q3.locator('.question').innerText()) === 'asked before signing in', 'one click on the first screen asks the question, with free credit'); await shot(q3, '13-not-signed-in');
   await q3.getByRole('button', { name: 'Continue with Google' }).click(); await q3.getByText('Never lose your balance').waitFor(); await q3.getByRole('button', { name: 'Close' }).click(); await q3.locator('.who').getByText('Signed in with Google').waitFor();
   await menu(q3); await q3.getByText('only in this browser. Save it').waitFor(); await q3.getByLabel('Choose a passphrase').fill('four calm bronze eyes'); await shot(q3, '14-log-out');
