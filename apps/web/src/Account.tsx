@@ -26,7 +26,7 @@ export function saveFile(engine: Engine) {
 export function Protect({ engine }: { engine: Engine }) {
   const s = engine.state, { busy, error, run } = useAction(short), [words, setWords] = useState(false), [pass, setPass] = useState('');
   useEffect(() => { void hasPasskeys().then((ok) => { if (!ok) setWords(true); }); }, []);
-  if (engine.credits.on) return <p className="kept"><Icon name={engine.unsaved ? 'shield' : 'check'} /><span>{s.safe!.error ?? (engine.unsaved ? 'Saving your balance…' : `Your balance saves itself. To get it back on any device, continue with Google and ${s.safe!.head.startsWith('v2.') ? 'use your passkey' : 'enter your passphrase'}.`)}</span></p>;
+  if (engine.credits.on) return <p className="kept"><Icon name={engine.unsaved ? 'shield' : 'check'} /><span>{s.safe!.error ?? (engine.unsaved ? 'Saving your balance…' : `Your balance saves itself. Continue with Google to get it back. A new device also asks for your ${s.safe!.head.startsWith('v2.') ? 'passkey' : 'passphrase'}, once.`)}</span></p>;
   if (!s.writer) { const waiting = s.free?.step === 'google' || !!s.free?.token; return <div className="row"><button className="google" disabled={waiting} onClick={() => engine.credits.signIn()}><Google />{waiting ? 'Finish in the Google window…' : 'Continue with Google'}</button>{waiting && <button className="link" onClick={() => engine.credits.cancel()}>Cancel</button>}</div>; }
   const touch = () => run(async () => { try { await engine.credits.protect(); } catch (e) { if (e instanceof NoPasskey) setWords(true); throw e; } });
   return words
@@ -39,8 +39,8 @@ export function Protect({ engine }: { engine: Engine }) {
 }
 
 export function LogOut({ engine }: { engine: Engine }) {
-  const s = engine.state, { busy, error, run } = useAction(short), [lose, setLose] = useState(false), [filed, setFiled] = useState(false), n = s.chats.length, { on } = engine.credits;
-  const out = () => run(async () => { if (on && engine.atRisk && !lose) await engine.credits.save(); engine.logOut(); }), file = () => { saveFile(engine); setFiled(true); };
+  const s = engine.state, { busy, error, run } = useAction(short), [lose, setLose] = useState(false), [filed, setFiled] = useState(false), [shared, setShared] = useState(false), n = s.chats.length, { on } = engine.credits;
+  const out = () => run(async () => { if (on && engine.atRisk && !lose) await engine.credits.save(); engine.logOut(shared); }), file = () => { saveFile(engine); setFiled(true); };
   const button = <><button className="primary" disabled={busy} onClick={out}>{busy ? 'Saving…' : 'Log out'}</button><Failed>{error}</Failed></>;
   if (engine.busy) return <p>{engine.busy}</p>;
   if (s.role === 'allowance') return <><p>This removes the Allowance and its chats from this browser. To come back, open your link again, so make sure you still have it.</p>{button}</>;
@@ -53,6 +53,7 @@ export function LogOut({ engine }: { engine: Engine }) {
     {chats || <p>You can also <button className="link" onClick={file}>download a backup file</button>.</p>}
     <button className="link danger" onClick={() => setLose(true)}>Log out without saving</button></>;
   return <>
-    <p>{on ? `Your balance is saved. To get it back, continue with Google and ${s.safe!.head.startsWith('v2.') ? 'use your passkey' : 'enter your passphrase'}.` : engine.balance === 0n ? 'There is no balance to lose here.' : 'Your balance is in the backup file you downloaded. To get it back, open that file from the sign-in page. Anyone who has the file can spend it.'}</p>
-    {chats}{button}</>;
+    <p>{on ? 'Your balance is saved. Continue with Google to get it back.' : engine.balance === 0n ? 'There is no balance to lose here.' : 'Your balance is in the backup file you downloaded. To get it back, open that file from the sign-in page. Anyone who has the file can spend it.'}</p>
+    {chats}
+    {on && <label className="check"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />Shared computer? Ask for my {s.safe!.head.startsWith('v2.') ? 'passkey' : 'passphrase'} next time.</label>}{button}</>;
 }

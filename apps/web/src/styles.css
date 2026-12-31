@@ -170,6 +170,7 @@ aside .tour > .link { font-size: .8125rem; color: var(--muted); padding: 2px 8px
 .keep { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 8px; display: grid; gap: 12px; font-size: .875rem; color: var(--muted); }
 .kept { display: flex; gap: 10px; } .kept .icon { flex: none; margin-top: 2px; color: var(--good); }
 .touch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: .9375rem; cursor: pointer; } .check input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
 .keep > button, .keep > button:hover { justify-content: center; text-align: center; border: 1px solid var(--line); font-weight: 600; color: var(--ink); }
 .keep b { display: block; color: var(--ink); font-size: .9375rem; }
 .keep .google, .keep .google:hover:not(:disabled) { width: 100%; padding-inline: 8px; border-color: #747775; background: #fff; font-size: .9375rem; }

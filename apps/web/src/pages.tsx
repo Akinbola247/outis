@@ -1,5 +1,5 @@
 // The pages beside the conversation: Team, Balance and Privacy.
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { isAddress } from 'viem';
 import { Protect, saveFile } from './Account.tsx';
 import { micro, money, short, usd, type Engine } from './engine.ts';
@@ -89,14 +89,16 @@ function Backup({ engine }: { engine: Engine }) {
 }
 /** Shown when someone signs in and their account has a backup. */
 export function Restore({ engine }: { engine: Engine }) {
-  const { busy, error, run } = useAction(short), [pass, setPass] = useState(''), [lost, setLost] = useState(false), passkey = usesPasskey(engine.state.offered!.backup!);
+  const { busy, error, run } = useAction(short), [pass, setPass] = useState(''), [lost, setLost] = useState(false), passkey = usesPasskey(engine.state.offered!.backup!), [asking, setAsking] = useState(passkey);
+  // The passkey is asked for at once. Some browsers want a click first, and then the button is there.
+  useEffect(() => { if (passkey) void engine.credits.restore().catch(() => {}).finally(() => setAsking(false)); }, []);
   if (lost) return <><p>Then you can start a new backup. The old one is deleted, along with any balance that only it holds. Nobody can open it for you.</p>
     <div className="row"><button onClick={() => setLost(false)}>Go back</button><button className="destroy" onClick={() => engine.update((x) => { x.offered = undefined; x.fresh = true; x.later = undefined; })}>Delete it and start again</button></div></>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); void run(() => engine.credits.restore(passkey ? undefined : pass)); }}>
-      <p>Your saved balance is here.{engine.balance > 0n && ' What is in this browser now is added to it.'}</p>
+      <p>{passkey ? 'Confirm that it’s you, and your balance is back.' : 'This browser hasn’t opened your backup before. Enter your passphrase once, and it won’t ask again here.'}{engine.balance > 0n && ' What is in this browser now is added to it.'}</p>
       {!passkey && <label className="field">Passphrase<input type="password" autoFocus autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} required /></label>}
-      <button className="primary" autoFocus={passkey} disabled={busy}>{busy ? 'Opening…' : passkey ? 'Open with your passkey' : 'Open'}</button><Failed>{error}</Failed>
+      <button className="primary" autoFocus={passkey} disabled={busy || asking}>{busy || asking ? 'Opening…' : passkey ? 'Open with your passkey' : 'Open'}</button><Failed>{error}</Failed>
       <button type="button" className="link" onClick={() => setLost(true)}>I can’t open it</button>
     </form>
   );

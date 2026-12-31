@@ -6,7 +6,7 @@ import { createPublicClient, createWalletClient, defineChain, encodeFunctionData
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { Credits, type CardJob, type FreeJob } from './credits.ts';
 import { micro, money, short, usd } from './format.ts';
-import type { Key } from './safe.ts';
+import { forget, keep, type Key } from './safe.ts';
 import { connect, connectWith, install, nameFlows, routed } from './net.ts';
 
 export { micro, money, short, usd };
@@ -440,8 +440,9 @@ export class Engine {
     return money && this.#missing([...this.#marks(s), ...this.#coming(s)]);
   }
   /** Removes this wallet and its conversations from the browser and starts again from the first screen. */
-  logOut() {
+  logOut(/** Someone else uses this browser too, so coming back takes the passkey or passphrase again. */ shared = false) {
     if (this.busy) throw new Error(this.busy);
+    if (this.state.safe) (shared ? forget : keep)(this.state.safe);
     localStorage.removeItem(`${this.#key}/chats`); localStorage.removeItem(this.#key);
     this.#leave();
   }

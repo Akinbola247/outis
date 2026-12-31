@@ -9,6 +9,13 @@ export interface Key { head: string; key: string }
 export const usesPasskey = (sealed: string) => sealed.startsWith('v2.');
 export const opens = (sealed: string, k: Key) => sealed.startsWith(`${k.head}.`);
 
+// Logging out removes the wallet and leaves its key here, so that the same browser opens the backup without asking again. The key
+// alone is worth nothing: the backup it opens is only handed out after a sign-in with the same Google account.
+const KEYS = 'outis/keys', keys = (): Key[] => { try { return JSON.parse(localStorage.getItem(KEYS) ?? '[]'); } catch { return []; } };
+export const keep = ({ head, key }: Key) => localStorage.setItem(KEYS, JSON.stringify([{ head, key }, ...keys().filter((k) => k.head !== head)].slice(0, 5)));
+export const forget = ({ head }: Key) => { const rest = keys().filter((k) => k.head !== head); if (rest.length) localStorage.setItem(KEYS, JSON.stringify(rest)); else localStorage.removeItem(KEYS); };
+export const kept = (sealed: string) => keys().find((k) => opens(sealed, k));
+
 const aes = (k: Key, use: 'encrypt' | 'decrypt') => crypto.subtle.importKey('raw', from64(k.key), 'AES-GCM', false, [use]);
 /** The length would tell how much is in the wallet, so it is rounded up. */
 export async function lock(text: string, k: Key): Promise<string> {

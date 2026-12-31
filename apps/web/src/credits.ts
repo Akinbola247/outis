@@ -2,7 +2,7 @@
 import { commitment, CREDIT_DID, deriveSeed, GatewayError, googleNonce, newSeed, sha256Hex, wirePoint, type CreditInfo, type Note } from '@outis/core';
 import type { Engine } from './engine.ts';
 import { openGoogle, type Answer } from './google.ts';
-import { fromPassphrase, lock, newPasskey, open, opens, unlock } from './safe.ts';
+import { fromPassphrase, kept, lock, newPasskey, open, opens, unlock, type Key } from './safe.ts';
 
 /** `google` waits for the sign-in window. `claim` asks the gateway to sign the credit. */
 export interface FreeJob { salt: number; amount: string; step: 'google' | 'claim'; login?: string; token?: string; writer?: string; since: number; error?: string }
@@ -41,6 +41,14 @@ export class Credits {
     this.e.update((s) => { s.free!.error = undefined; });
     try {
       const { note, full, backup } = await this.e.client.freeCredit(this.#note(f.salt, f.amount), f.token, f.token && f.writer);
+      // This browser may know the key already. Then the balance is simply there again, and nobody is asked anything.
+      const { safe } = this.e.state, key = backup ? (safe && opens(backup, safe) ? safe : kept(backup)) : undefined, text = key && await open(backup!, key).catch(() => undefined);
+      if (text !== undefined) {
+        this.e.update((s) => { Object.assign(s, { free: null, google: true, writer: f.writer, later: undefined }); });
+        if (note) this.e.addPurse(f.salt, note, 0);
+        try { this.#reopen(backup!, text, key!); } catch (e) { this.e.update((s) => { s.notice = (e as Error).message; s.later = true; }); }
+        return;
+      }
       this.e.update((s) => { s.free = null; if (f.token) Object.assign(s, { google: true, writer: f.writer, later: undefined }); if (full && !backup) s.notice = 'You are signed in. Today’s free credit has all been given out, so add funds or come back tomorrow.'; else if (!note || backup) s.offered = { backup, credited: !!note }; });
       if (note) this.e.addPurse(f.salt, note, 0);
     } catch (e) {
@@ -116,8 +124,11 @@ export class Credits {
   /** Opens the backup that came with the sign-in, and goes on saving with its key. */
   async restore(passphrase?: string) {
     const sealed = this.e.state.offered!.backup!, { key, text } = await unlock(sealed, passphrase);
+    this.#reopen(sealed, text, key);
+  }
+  #reopen(sealed: string, text: string, key: Key) {
     this.e.restore(text, 'google', sha256Hex(sealed), key);
     void this.e.runFunding(); void this.watch();
-    await this.e.sync();
+    void this.e.sync().catch(() => {}); // runs again with the next question
   }
 }
