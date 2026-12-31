@@ -33,11 +33,14 @@ export interface ZecOrder { id: string; address: string; memo: string; zat: stri
 /** Credit has no deposit behind it, so all of it shares this id. The contract has no such deposit: credit can be spent but not withdrawn. */
 export const CREDIT_DID = 1n;
 export interface CreditRequest { amount: string; note: WirePoint; proof: WireProof }
-/** `used`: this account already had its credit. `backup` is its encrypted wallet, if it saved one. */
-export interface FreeCredit { signature: WireSignature | null; used: boolean; backup: string | null }
+/** `used`: this account already had its credit. `full`: today's credit has all been given out, but the sign-in worked. `backup` is its encrypted wallet, if it saved one. */
+export interface FreeCredit { signature: WireSignature | null; used: boolean; full?: boolean; backup: string | null }
 export interface CardOrder { id: string; url: string; expires: number; state: 'open' | 'paid' | 'expired'; signature: WireSignature | null }
-/** Google puts this in its signed answer, so a sign-in only works for the note or backup it was made for. */
-export const googleNonce = (what: WirePoint | string) => sha256Hex(typeof what === 'string' ? `backup:${what}` : `note:${what.x}:${what.y}`);
+/** Google puts this in its signed answer, so a sign-in only works for the note and the browser it was made for. `writer` is the hash of a secret that lets this browser store backups later, without another sign-in. */
+export const googleNonce = (note: WirePoint, writer: string) => sha256Hex(`note:${note.x}:${note.y}:${writer}`);
+/** `base` is the hash of the backup this one was made from. Another device may have saved since: then `current` comes back instead, to be merged. */
+export interface BackupRequest { writer: string; backup: string; base: string | null; replace?: boolean }
+export interface BackupResult { saved: boolean; current: string | null }
 
 const DECIMAL = /^\d{1,78}$/;
 export function big(v: unknown, what: string): bigint {

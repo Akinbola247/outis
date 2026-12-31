@@ -2,7 +2,8 @@
 
 import { accept, nullifier, proveIssue, proveSpend, proveSplit, type Note, type VaultKey } from './notes.ts';
 import type { Prover } from './prove.ts';
-import { big, point, signature, wireSpend, wireSplit, wirePoint, type CallRequest, type CallResponse, type CardOrder, type FreeCredit, type GatewayInfo, type Model, type Recovered, type WireSignature, type ZecOrder, type ZecOrderRequest } from './wire.ts';
+import { sha256Hex } from './curve.ts';
+import { big, point, signature, wireSpend, wireSplit, wirePoint, type BackupRequest, type BackupResult, type CallRequest, type CallResponse, type CardOrder, type FreeCredit, type GatewayInfo, type Model, type Recovered, type WireSignature, type ZecOrder, type ZecOrderRequest } from './wire.ts';
 
 export class GatewayError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -75,13 +76,13 @@ export class OutisClient {
     }
   }
   /** Asks for the free credit. `idToken` is Google's answer, needed unless the gateway gives credit to anyone. */
-  async freeCredit(note: Note, idToken?: string): Promise<{ note: Note | null; backup: string | null }> {
+  async freeCredit(note: Note, idToken?: string, writer?: string): Promise<{ note: Note | null; full: boolean; backup: string | null }> {
     const { proof, note: p } = await proveIssue(this.prover, note);
-    const r = await this.#send<FreeCredit>('/v1/credit', { amount: note.bal.toString(), note: wirePoint(p), proof, idToken });
-    return { note: r.signature && accept(await this.key(), note, signature(r.signature)), backup: r.backup };
+    const r = await this.#send<FreeCredit>('/v1/credit', { amount: note.bal.toString(), note: wirePoint(p), proof, idToken, writer: writer && sha256Hex(writer) });
+    return { note: r.signature && accept(await this.key(), note, signature(r.signature)), full: !!r.full, backup: r.backup };
   }
-  /** Stores an encrypted wallet with a Google account. The gateway cannot read it. */
-  saveBackup(backup: string, idToken: string): Promise<{ saved: true }> { return this.#send('/v1/backup', { backup, idToken }); }
+  /** Stores an encrypted wallet with the Google account that `writer` was signed in with. The gateway cannot read it. */
+  saveBackup(q: BackupRequest): Promise<BackupResult> { return this.#send('/v1/backup', q); }
   /** Opens a card payment. Safe to repeat: the same note always gets the same order. */
   async orderCard(note: Note): Promise<CardOrder> {
     const { proof, note: p } = await proveIssue(this.prover, note);

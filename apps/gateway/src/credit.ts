@@ -3,7 +3,7 @@
 // or the card, but it cannot be withdrawn from the contract.
 import { createHmac } from 'node:crypto';
 import { jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { big, checkProof, CREDIT_DID, googleNonce, parseProof, point, wirePoint, type Artifacts, type CardOrder, type CreditInfo, type CreditRequest, type FreeCredit, type Point, type WireSignature } from '@outis/core';
+import { big, checkProof, CREDIT_DID, googleNonce, parseProof, point, sha256Hex, wirePoint, type Artifacts, type BackupRequest, type BackupResult, type CardOrder, type CreditInfo, type CreditRequest, type FreeCredit, type Point, type WireSignature } from '@outis/core';
 import { Store } from './db.ts';
 import { Refused } from './refused.ts';
 
@@ -46,6 +46,7 @@ export class CreditDesk {
   constructor(private readonly store: Store, private readonly artifacts: Artifacts, private readonly sign: (p: Point) => WireSignature, private readonly o: CreditSettings) {
     // `account` is a keyed hash. `note` is where the free credit went; it cannot be matched with later payments.
     store.db.exec(`CREATE TABLE IF NOT EXISTS credit_accounts (account TEXT PRIMARY KEY, note TEXT, day INTEGER NOT NULL, backup TEXT) STRICT;
+      CREATE TABLE IF NOT EXISTS backup_writers (writer TEXT PRIMARY KEY, account TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS card_orders (id TEXT PRIMARY KEY, amount TEXT NOT NULL, note TEXT NOT NULL, session TEXT NOT NULL, url TEXT NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL) STRICT;`);
   }
   get info(): CreditInfo { return { free: String(this.o.free), open: this.o.open && this.o.free > 0n, google: this.o.google?.clientId ?? null, card: this.o.stripe?.mode ?? null }; }
@@ -71,25 +72,31 @@ export class CreditDesk {
   #saved(account: string) { return this.store.db.prepare('SELECT note, backup FROM credit_accounts WHERE account=?').get(account) as { note: string | null; backup: string | null } | undefined; }
 
   /** One free credit per account. The same request again gets the same credit, so a lost answer costs nothing. */
-  async free(q: CreditRequest & { idToken?: string }): Promise<FreeCredit> {
+  async free(q: CreditRequest & { idToken?: string; writer?: string }): Promise<FreeCredit> {
     const n = await this.#note(q);
     if (n.amount !== this.o.free || this.o.free === 0n) throw new Refused(400, 'That is not the free credit on offer.');
     if (!q.idToken && !this.o.open) throw new Refused(401, 'Sign in with Google to get the free credit.');
-    const account = q.idToken ? await this.#account(q.idToken, googleNonce(wirePoint(n.note))) : this.#hash(`note:${n.id}`);
+    const account = q.idToken ? await this.#account(q.idToken, googleNonce(wirePoint(n.note), this.#writer(q.writer))) : this.#hash(`note:${n.id}`);
     // Nothing below waits, so two requests at once cannot both pass the checks.
     const old = this.#saved(account), day = Store.today();
+    if (q.idToken) this.store.db.prepare('INSERT OR IGNORE INTO backup_writers VALUES (?,?)').run(q.writer!, account);
     if (old?.note) return { signature: old.note === n.id ? this.sign(n.note) : null, used: old.note !== n.id, backup: old.backup };
     const given = (this.store.db.prepare('SELECT count(*) n FROM credit_accounts WHERE day=? AND note IS NOT NULL').get(day) as { n: number }).n;
-    if (given >= this.o.freePerDay && old?.backup) return { signature: null, used: false, backup: old.backup }; // no credit left today, but the saved wallet is theirs
+    if (given >= this.o.freePerDay && q.idToken) return { signature: null, used: false, full: true, backup: old?.backup ?? null }; // no credit left today, but they are signed in
     if (given >= this.o.freePerDay) throw new Refused(503, 'Today’s free credit has all been given out. Add funds, or come back tomorrow.');
     this.store.db.prepare('INSERT INTO credit_accounts (account, note, day) VALUES (?,?,?) ON CONFLICT(account) DO UPDATE SET note=excluded.note, day=excluded.day').run(account, n.id, day);
     return { signature: this.sign(n.note), used: false, backup: old?.backup ?? null };
   }
-  async backup(q: { backup: string; idToken: string }): Promise<{ saved: true }> {
-    if (typeof q?.backup !== 'string' || q.backup.length > MAX_BACKUP) throw new Refused(400, 'That backup is missing or too large.');
-    const account = await this.#account(q.idToken, googleNonce(q.backup));
-    this.store.db.prepare('INSERT INTO credit_accounts (account, day, backup) VALUES (?,?,?) ON CONFLICT(account) DO UPDATE SET backup=excluded.backup').run(account, Store.today(), q.backup);
-    return { saved: true };
+  #writer(w: unknown): string { if (typeof w !== 'string' || !/^[0-9a-f]{64}$/.test(w)) throw new Refused(400, 'That sign-in is incomplete. Try again.'); return w; }
+  /** Replaces a backup, if the caller has seen the one it replaces. Two devices would otherwise wipe out each other's money. */
+  async backup(q: BackupRequest): Promise<BackupResult> {
+    if (typeof q?.backup !== 'string' || q.backup.length > MAX_BACKUP || typeof q.writer !== 'string') throw new Refused(400, 'That backup is missing or too large.');
+    const row = this.store.db.prepare('SELECT account FROM backup_writers WHERE writer=?').get(sha256Hex(q.writer)) as { account: string } | undefined;
+    if (!row) throw new Refused(401, 'Sign in with Google again to keep saving your balance.');
+    const old = this.#saved(row.account)?.backup ?? null;
+    if (old && old !== q.backup && sha256Hex(old) !== q.base && !q.replace) return { saved: false, current: old };
+    this.store.db.prepare('INSERT INTO credit_accounts (account, day, backup) VALUES (?,?,?) ON CONFLICT(account) DO UPDATE SET backup=excluded.backup').run(row.account, Store.today(), q.backup);
+    return { saved: true, current: q.backup };
   }
 
   #row(id: string) { return this.store.db.prepare('SELECT * FROM card_orders WHERE id=?').get(id) as unknown as CardRow | undefined; }
