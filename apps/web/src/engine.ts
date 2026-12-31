@@ -72,10 +72,10 @@ export class Engine {
       if (paying) this.#stage('check');
       return r;
     }, this.prover);
-    this.ai = new PrivateAI(this.client);
+    this.ai = new PrivateAI(this.client, () => import('./nvidia-keys.json').then((k) => k.default));
     const p = config.pool;
     nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [`${config.gatewayUrl}/v1/seen`, 'Address check'], [`${config.gatewayUrl}/v1/practice`, 'Test BNB'], [config.rpcUrl, 'BNB Chain'],
-      ['https://api.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://certificates.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://nras', 'Hardware proof (NVIDIA)'],
+      ['https://api.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://certificates.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://kdsintf.amd.com', 'Hardware proof (AMD)'], ['https://nras', 'Hardware proof (NVIDIA)'],
       ...(p ? [[p.aspUrl, 'Privacy Pools approval'], [p.relayerUrl, 'Privacy Pools relayer']] as [string, string][] : [])]);
     connectWith({ exits: config.exits ?? [], test: `${config.gatewayUrl}/v1/info` });
     install(this.ai.wrap(routed));
@@ -312,6 +312,8 @@ export class Engine {
     try {
       if (size(q) > ROOM) throw new Error(`That is too long for one question. The limit is about ${Math.floor(ROOM / 1024)} KB of text.`);
       await connect();
+      // The slowest part of a first question, so it runs beside the rest. If it fails, the question tries again and says why.
+      void this.client.info().then(({ models: m }) => this.ai.verify((m.find((x) => x.id === this.state.model) ?? m[0]!).id)).catch(() => {});
       if (this.state.free?.step === 'claim') { this.#stage('credit'); await this.credits.run(); }
       const { models } = await this.client.info(), model = models.find((m) => m.id === this.state.model) ?? models[0]!, cap = BigInt(model.cap);
       // Credit goes first, because it cannot be withdrawn, then whatever expires soonest.

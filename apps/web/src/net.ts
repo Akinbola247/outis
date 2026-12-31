@@ -68,7 +68,7 @@ export const routed: typeof fetch = async (input, init) => {
   try {
     // Mixnet requests get lost now and then. Reading twice is harmless; anything else is retried by its own caller, if at all.
     const outisGateway = flow.what === 'Outis gateway', chainRead = flow.what === 'BNB Chain' && typeof init?.body === 'string' && !init.body.includes('eth_sendRawTransaction');
-    const patience = ['Question', 'Privacy Pools relayer'].includes(flow.what) ? 120_000 : chainRead ? 30_000 : method === 'GET' || flow.what === 'Free credit' ? 15_000 : 45_000, tries = file || outisGateway ? 1 : method === 'GET' ? 3 : chainRead ? 2 : 1; // the gateway client has its own retries
+    const patience = ['Question', 'Privacy Pools relayer'].includes(flow.what) ? 120_000 : flow.what === 'Hardware proof (gateway)' ? 60_000 : chainRead ? 30_000 : method === 'GET' || flow.what === 'Free credit' ? 15_000 : 45_000, tries = file || outisGateway ? 1 : method === 'GET' ? 3 : chainRead ? 2 : 1; // the gateway client has its own retries
     let r: Response;
     for (let i = 1; ; i++) {
       const send = file ? native : await connect(), on = line;
