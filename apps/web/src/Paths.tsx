@@ -12,7 +12,7 @@ const STOPS: { id: Stop; name: string; about: string; icon: Parameters<typeof Ic
 const learns = (test: boolean): Record<Stop, [string, string]> => ({
   you: ['Everything. Your keys, balance and chats stay here.', 'Nothing is kept from you. Clear this browser without a backup and it is gone.'],
   nym: ['The first node sees your address and sealed packets, all the same size.', 'Where they are going, what is in them, or which answer is yours.'],
-  outis: ['That someone with a valid balance asked something, which model, and how long it was.', test ? 'Your address, or which balance paid. In this demo we could read the question, because the test model has no sealed machine.' : 'What you asked, your address, or which balance paid.'],
+  outis: ['That someone with a valid balance asked something, which model, and how long it was. Questions asked in one visit can look related.', test ? 'Your address, or which balance paid. In this demo we could read the question, because the test model has no sealed machine.' : 'What you asked, your address, or which balance paid.'],
   machine: test ? ['In this demo, a stand-in on our own server answers, and says so. With real models, only attested hardware can open the question.', 'Who you are. All it gets is a question.'] : ['The question. It is opened only inside hardware that proves what it runs and signs each answer.', 'Who you are. All it gets is a question.'],
   wallet: ['That you sent money, and to which address.', 'What you asked, or when. Your questions never go near your wallet.'],
   pool: ['That a deposit came in, and that later some deposit paid a new address.', 'Which deposit it was. A zero-knowledge proof only says it was one of them.'],

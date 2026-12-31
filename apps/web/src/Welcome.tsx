@@ -13,11 +13,11 @@ export const TEST_MODEL = 'Test model: answers are made up and prompts are not p
 export interface Front { offer: CreditInfo; testnet: boolean; /** Answers come from the test model. */ test: boolean; proof?: { what: string; hash: string }[]; explorer: string; net: { state: string; direct: boolean }; busy?: boolean; onBegin: (b: Begin) => void }
 export const Welcome = (p: Front) => useSigningIn() ? <SignIn {...p} /> : <Landing {...p} />;
 
-/** Made-up people with a real reason not to ask a chatbot. */
+/** Made up, with a real reason not to ask a chatbot. */
 const PEOPLE = [
-  { job: 'Lawyer', who: 'Dana Reyes', paid: 'Visa ending 4417', from: 'Chicago', asks: 'Our client was fired after reporting the fraud. Can she still claim her bonus?' },
-  { job: 'Doctor', who: 'Dr Samir Haddad', paid: 'Clinic card ending 9023', from: 'Leeds', asks: 'My patient stopped her HIV medication and won’t tell her husband. What can I say to him?' },
-  { job: 'Founder', who: 'Mei Lindqvist', paid: 'Amex ending 1008', from: 'Stockholm', asks: 'We have eleven weeks of cash left. Do I have to tell the team before we sign the merger?' },
+  { job: 'Journalist', who: 'Dana Reyes', paid: 'Visa ending 4417', from: 'Chicago', asks: 'A nurse sent me her hospital’s billing records. How do I check them without exposing her?' },
+  { job: 'Researcher', who: 'Dr Samir Haddad', paid: 'University card ending 9023', from: 'Leeds', asks: 'I interview people who left extremist groups. What usually made them leave?' },
+  { job: 'AI agent', who: 'Northwind’s agent', paid: 'Northwind’s API key', from: 'Northwind’s office', asks: 'We may buy a rival. What should we check first without letting anyone know?' },
 ];
 const YOU = { who: 'Your name', paid: 'Your card', from: 'Your address' };
 type Side = 'chatbot' | 'outis';
@@ -62,7 +62,7 @@ function Landing({ offer, testnet, test, proof, explorer, net, busy, onBegin }: 
           <div className="pitch">
             <div className={`cover ${at}`} aria-hidden="true" style={{ '--part': `${part * 100}%` } as CSSProperties}><Sticker name={(PEOPLE.find((x) => x.asks === text) ?? YOU).who} /><Sticker name="Nobody" /></div>
             <h1>Ask as nobody.</h1>
-            <p className="lead">Private AI for the questions you can’t paste into a chatbot: client files, patient notes, unreleased code.</p>
+            <p className="lead">Private AI for questions that give you away: a reporter’s source, a sensitive study, a company’s next move.</p>
           </div>
           <div className="demo">
             <Ask text={text} part={part} onText={(typed) => take({ typed })} onTouch={() => { if (!demo.over) take(); }} ask={quick ? (q) => onBegin({ ask: q }) : undefined} open={open} busy={busy} />
