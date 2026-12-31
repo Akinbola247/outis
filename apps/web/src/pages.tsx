@@ -104,7 +104,7 @@ export function Restore({ engine }: { engine: Engine }) {
   );
 }
 
-const WHERE = { mixnet: 'Mixnet', direct: 'Direct', files: 'Our server' };
+const WHERE = { mixnet: 'Mixnet, questions', named: 'Mixnet, money and sign-in', direct: 'Direct', files: 'Our server' };
 export function Privacy({ flows, status, test, direct, engine }: { flows: Flow[]; status: Status; test: boolean; direct: boolean; engine: Engine }) {
   const rows = summarise(flows), { google, card } = engine.credits.offer, address = useAction(short), leak = useAction(short), [seen, setSeen] = useState<Seen>(), [leaks, setLeaks] = useState<Attempt[]>();
   const done = () => engine.update((x) => { x.tour = { ...x.tour, checked: true }; });
@@ -113,12 +113,12 @@ export function Privacy({ flows, status, test, direct, engine }: { flows: Flow[]
     <Page title="Don’t trust us. Test us." lead="Two tests you can run now, and a record of every request this page has made.">
       <div className="tests">
         <section className="card"><h2>Which address do we see?</h2>
-          {seen ? <><dl className="versus"><div><dt>Without the mixnet</dt><dd>{seen.direct}</dd></div><div><dt>When you ask</dt><dd>{seen.mixnet}</dd></div></dl><p className={seen.same ? 'failed' : 'passed'}>{seen.same ? direct ? 'The same, because this build has no mixnet.' : 'They are the same. Don’t ask anything private, and tell us.' : 'Different. We can’t see where you are.'}</p></>
-            : <p>Our server reports the address it sees, once directly and once the way your questions travel. The direct request is made only for this test.</p>}
+          {seen ? <><dl className="versus"><div><dt>Without the mixnet</dt><dd>{seen.direct}</dd></div><div><dt>When you ask</dt><dd>{seen.mixnet}</dd></div><div><dt>When you sign in or pay</dt><dd>{seen.named}</dd></div></dl><p className={seen.same ? 'failed' : 'passed'}>{seen.same ? direct ? 'The same, because this build has no mixnet.' : 'They are the same. Don’t ask anything private, and tell us.' : seen.joined ? 'We can’t see where you are. This time both ways out were the same, so wait a while between paying and asking.' : 'All different. We can’t see where you are, or that it was you both times.'}</p></>
+            : <p>Our server reports the address it sees: directly, when you ask, and when you sign in or pay. Those last two never share a connection. The direct request is made only for this test.</p>}
           <button disabled={address.busy} onClick={() => void address.run(async () => { setSeen(await compareAddresses(engine.config.gatewayUrl)); done(); })}>{address.busy ? 'Asking through the mixnet…' : seen ? 'Compare again' : 'Compare'}</button><Failed>{address.error}</Failed></section>
         <section className="card"><h2>Can this page go around it?</h2>
           {leaks ? <ul className="leaks">{leaks.map((x) => <li key={x.name} className={x.blocked ? '' : 'failed'}>{x.name}<b>{x.blocked ? 'Blocked' : 'Not blocked'}</b></li>)}</ul>
-            : <p>Six ways a web page can reach another server without telling you. Each should be blocked by your own browser.</p>}
+            : <p>Eight ways a web page can reach another server without telling you. Each should be blocked.</p>}
           <button disabled={leak.busy || direct} onClick={() => void leak.run(async () => { setLeaks(await tryToLeak()); done(); })}>{leak.busy ? 'Trying…' : leaks ? 'Try again' : 'Try to leak'}</button>{direct && <p className="note">Not in this build: it connects directly.</p>}<Failed>{leak.error}</Failed></section>
       </div>
       <div className="head"><h2>What left this page</h2><button onClick={save}>Save as a report</button></div>

@@ -81,7 +81,9 @@ export class Engine {
     nameFlows([[config.gatewayUrl, 'Outis gateway'], [`${config.gatewayUrl}/ai/`, 'Hardware proof (gateway)'], [`${config.gatewayUrl}/v1/call`, 'Question'], [`${config.gatewayUrl}/v1/credit`, 'Free credit'], [`${config.gatewayUrl}/v1/card`, 'Card payment status'], [`${config.gatewayUrl}/v1/backup`, 'Encrypted backup'], [`${config.gatewayUrl}/v1/seen`, 'Address check'], [`${config.gatewayUrl}/v1/practice`, 'Test BNB'], [config.rpcUrl, 'BNB Chain'],
       ['https://api.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://certificates.trustedservices.intel.com', 'Hardware proof (Intel)'], ['https://kdsintf.amd.com', 'Hardware proof (AMD)'], ['https://nras', 'Hardware proof (NVIDIA)'],
       ...(p ? [[p.aspUrl, 'Privacy Pools approval'], [p.relayerUrl, 'Privacy Pools relayer']] as [string, string][] : [])]);
-    connectWith({ exits: config.exits ?? [], test: `${config.gatewayUrl}/v1/info` });
+    // What could name someone. The rest carries only proofs that nobody can tell apart, and sealed questions.
+    const money = [config.rpcUrl, ...(p ? [p.aspUrl, p.relayerUrl] : []), ...['backup', 'card', 'zec', 'claim', 'practice', 'seen?named'].map((x) => `${config.gatewayUrl}/v1/${x}`)];
+    connectWith({ exits: config.exits ?? [], test: `${config.gatewayUrl}/v1/info`, names: (url, init) => money.some((x) => url.startsWith(x)) || (url === `${config.gatewayUrl}/v1/credit` && String(init?.body).includes('"idToken":')) });
     install(this.ai.wrap(routed));
     this.#chain = defineChain({ id: config.chainId, name: config.network, nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 }, rpcUrls: { default: { http: [config.rpcUrl] } } });
     this.#pub = createPublicClient({ chain: this.#chain, transport: this.#transport(), pollingInterval: 3000 });
@@ -89,8 +91,9 @@ export class Engine {
   #transport() { return http(this.config.rpcUrl, { timeout: 90_000, retryCount: 3 }); }
   /** Loads what the first question needs into the browser's cache, while the mixnet is still connecting. */
   async warm() { for (const c of ['issue', 'spend']) for (const e of ['wasm', 'zkey']) await fetch(`/circuits/${c}.${e}`).then((r) => r.arrayBuffer()).catch(() => {}); }
-  /** The first request to a server takes 10 to 20 seconds through the mixnet. This gets that over with before anyone waits for it. */
-  async reachChain() { while (this.state.asking) await sleep(1000); await patiently(() => this.#pub.getBlockNumber()).catch(() => {}); }
+  /** The first request to a server takes 10 to 20 seconds through the mixnet, and money has its own connection. This gets both over with
+   * before anyone waits for it, but after their first question. */
+  async reachChain() { if (this.state.role === 'allowance') return; while (this.state.asking || !(this.state.purses.length || this.state.funding)) await sleep(1000); await patiently(() => this.#pub.getBlockNumber()).catch(() => {}); }
   subscribe = (l: () => void) => { this.#listeners.add(l); return () => { this.#listeners.delete(l); }; };
   get = () => this.state;
   update(f: (s: State) => void) {

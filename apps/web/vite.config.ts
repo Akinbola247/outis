@@ -1,6 +1,5 @@
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
@@ -30,7 +29,7 @@ const compress: Plugin = { name: 'compress', apply: 'build', configResolved(c) {
 export default defineConfig({
   plugins: [react(), policy, nymWorker(nymTunnel), compress],
   define: { global: 'globalThis' },
-  resolve: { alias: [{ find: /^buffer$/, replacement: 'buffer/' }, { find: /^@nymproject\/mix-tunnel$/, replacement: fileURLToPath(new URL('src/tunnel.ts', import.meta.url)) }] },
+  resolve: { alias: [{ find: /^buffer$/, replacement: 'buffer/' }] },
   optimizeDeps: { exclude: ['@nymproject/mix-fetch'] },
   worker: { format: 'es' },
   build: { target: 'es2023', chunkSizeWarningLimit: 20_000 },

@@ -2,6 +2,7 @@
 import { commitment, CREDIT_DID, deriveSeed, GatewayError, googleNonce, newSeed, sha256Hex, wirePoint, type CreditInfo, type Note } from '@outis/core';
 import type { Engine } from './engine.ts';
 import { openGoogle, type Answer } from './google.ts';
+import { connectNamed } from './net.ts';
 import { fromPassphrase, kept, lock, newPasskey, open, opens, unlock, type Key } from './safe.ts';
 
 /** `google` waits for the sign-in window. `claim` asks the gateway to sign the credit. */
@@ -23,6 +24,7 @@ export class Credits {
   signIn() {
     const old = this.e.state.free, salt = old?.salt ?? this.e.state.nextSalt, login = newSeed().slice(0, 32), writer = newSeed(), nonce = googleNonce(wirePoint(commitment(this.#note(salt, this.offer.free))), sha256Hex(writer));
     this.e.update((s) => { s.free = { salt, amount: this.offer.free, step: 'google', login, writer, since: Date.now() }; s.nextSalt = Math.max(s.nextSalt, salt + 1); s.offered = undefined; });
+    connectNamed(); // ready by the time they are back
     if (!openGoogle(this.offer.google!, nonce, login)) openGoogle(this.offer.google!, nonce, login, true); // popup blocked
   }
   cancel() { this.e.update((s) => { s.free = null; }); }
