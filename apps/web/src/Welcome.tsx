@@ -1,16 +1,16 @@
 // What a visitor sees first: the landing page, which lets people try Outis before it asks for anything, or the sign-in page.
 // Both show before the wallet code has loaded, so they must not import any of it.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CreditInfo } from '@outis/core';
 import { usd } from './format.ts';
 import { Paths } from './Paths.tsx';
 import { openSignIn, Route, SignIn, useSigningIn } from './SignIn.tsx';
-import { Icon, Mark, Sticker } from './ui.tsx';
+import { Icon, Mark, Sticker, Theme } from './ui.tsx';
 
 /** How someone chose to begin. `ask` is a question to send at once, a file is a backup to restore. */
 export type Begin = 'google' | 'free' | 'card' | 'crypto' | { ask: string } | File;
 export const TEST_MODEL = 'Test model: answers are made up and prompts are not private. Don’t type anything secret.';
-interface Front { offer: CreditInfo; testnet: boolean; /** Answers come from the test model. */ test: boolean; proof?: { what: string; hash: string }[]; explorer: string; net: { state: string; direct: boolean }; busy?: boolean; onBegin: (b: Begin) => void }
+export interface Front { offer: CreditInfo; testnet: boolean; /** Answers come from the test model. */ test: boolean; proof?: { what: string; hash: string }[]; explorer: string; net: { state: string; direct: boolean }; busy?: boolean; onBegin: (b: Begin) => void }
 export const Welcome = (p: Front) => useSigningIn() ? <SignIn {...p} /> : <Landing {...p} />;
 
 /** Made-up people with a real reason not to ask a chatbot. */
@@ -20,32 +20,60 @@ const PEOPLE = [
   { job: 'Founder', who: 'Mei Lindqvist', paid: 'Amex ending 1008', from: 'Stockholm', asks: 'We have eleven weeks of cash left. Do I have to tell the team before we sign the merger?' },
 ];
 const YOU = { who: 'Your name', paid: 'Your card', from: 'Your address' };
-// Kept outside the component, because the page is drawn again when the wallet has loaded.
-let typed = PEOPLE[0]!.asks, side: Side = 'chatbot', settled = false;
 type Side = 'chatbot' | 'outis';
+/** How long, in milliseconds: writing a name and a question, showing them, and one person in all. */
+const WRITE = 1700, SHOW = 3700, TURN = 7800;
+/** Everybody who asks, in a few of their languages. */
+const GREETINGS = ['Hello', 'Hola', 'Bonjour', 'Sannu', 'Ciao', 'Hallo', 'Jambo', 'Olá', 'Hej', 'Salut', 'Ahoj', 'Merhaba'];
+// The demo plays until someone touches it. It follows the clock and is kept outside the component, so that it goes on
+// where it was after a visit to the sign-in page.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const demo = { began: performance.now(), over: calm, still: calm, typed: PEOPLE[0]!.asks, side: (calm ? 'outis' : 'chatbot') as Side };
+function scene() {
+  if (demo.over || demo.still) return { text: demo.typed, at: demo.side, part: 1 };
+  const t = performance.now() - demo.began, ms = t % TURN;
+  return { text: PEOPLE[Math.floor(t / TURN) % PEOPLE.length]!.asks, at: (ms < SHOW ? 'chatbot' : 'outis') as Side, part: Math.min(1, ms / WRITE) };
+}
+function useDemo() {
+  const [now, setNow] = useState(scene), playing = !demo.over && !demo.still;
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setNow((was) => { const is = scene(); return is.text === was.text && is.at === was.at && is.part === was.part ? was : is; }), 40);
+    return () => clearInterval(t);
+  }, [playing]);
+  /** Someone takes over: everything is written out and stays as it is, apart from what they change. */
+  const take = (v: { typed?: string; side?: Side } = {}) => { const is = scene(); Object.assign(demo, { typed: is.text, side: is.at, over: true }, v); setNow(scene()); };
+  const pause = () => {
+    if (demo.still) Object.assign(demo, { still: false, over: false, began: performance.now() - Math.max(0, PEOPLE.findIndex((x) => x.asks === demo.typed)) * TURN });
+    else { take(); demo.still = true; }
+    setNow({ ...scene() });
+  };
+  return { ...now, still: demo.still, take, pause };
+}
 function Landing({ offer, testnet, test, proof, explorer, net, busy, onBegin }: Front) {
   const { free, open, google } = offer, quick = google || open, how = useRef<HTMLElement>(null);
-  const [text, setText] = useState(typed), [at, setAt] = useState(side);
-  const turn = (v: Side) => { settled = true; side = v; setAt(v); }, type = (t: string) => { typed = t; setText(t); };
-  // Turns once by itself, so that the point is made even to someone who touches nothing.
-  useEffect(() => { if (settled) return; const t = setTimeout(() => turn('outis'), 1800); return () => clearTimeout(t); }, [at]);
+  const { text, at, part, still, take, pause } = useDemo(), [since] = useState(() => `${demo.began - performance.now()}ms`);
   return (
-    <main className="welcome">
+    <main className={`welcome${still ? ' still' : ''}`} style={{ '--since': since } as CSSProperties}>
       <section className="hero">
         <header><div className="brand"><Mark /><span>Outis</span>{testnet && <em>Testnet</em>}</div>
-          <nav><button className="plain" onClick={() => how.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>How it works</button><button onClick={openSignIn}>Sign in</button></nav></header>
+          <nav><button className="plain" onClick={() => how.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' })}>How it works</button><Theme /><button onClick={openSignIn}>Sign in</button></nav></header>
         <div className="stage">
           <div className="pitch">
-            <div className={`cover ${at}`} aria-hidden="true"><Sticker name={(PEOPLE.find((x) => x.asks === text) ?? YOU).who} /><Sticker name="Nobody" /></div>
+            <div className={`cover ${at}`} aria-hidden="true" style={{ '--part': `${part * 100}%` } as CSSProperties}><Sticker name={(PEOPLE.find((x) => x.asks === text) ?? YOU).who} /><Sticker name="Nobody" /></div>
             <h1>Ask as nobody.</h1>
             <p className="lead">Private AI for the questions you can’t paste into a chatbot: client files, patient notes, unreleased code.</p>
           </div>
           <div className="demo">
-            <Ask text={text} onText={type} ask={quick ? (q) => onBegin({ ask: q }) : undefined} open={open} busy={busy} />
-            <Record text={text} at={at} onTurn={turn} />
+            <Ask text={text} part={part} onText={(typed) => take({ typed })} onTouch={() => { if (!demo.over) take(); }} ask={quick ? (q) => onBegin({ ask: q }) : undefined} open={open} busy={busy} />
+            <Record text={text} part={part} at={at} onTurn={(side) => take({ side })} />
           </div>
         </div>
-        <footer><Route net={net} /></footer>
+        <footer><span><Route net={net} /></span><button className="link" onClick={pause}>{still ? 'Play animation' : 'Pause animation'}</button></footer>
+      </section>
+      <section className="crowd">
+        <p>This is all we can tell about who is asking.</p>
+        <div aria-hidden="true">{[0, 1, 2].flatMap((n) => GREETINGS.map((g) => <Sticker key={g + n} name="Nobody" hello={g} />))}</div>
       </section>
       <section className="how" ref={how}>
         <h2>Your question and your money take different roads.</h2>
@@ -74,14 +102,17 @@ function Landing({ offer, testnet, test, proof, explorer, net, busy, onBegin }: 
   );
 }
 
-/** The same box as in the app. Whatever is in it can be asked at once. */
-function Ask({ text, onText, ask, open, busy }: { text: string; onText: (t: string) => void; /** Missing if there is no free credit to ask with. */ ask?: (q: string) => void; open: boolean; busy?: boolean }) {
+const soFar = (text: string, part: number) => text.slice(0, Math.ceil(text.length * part));
+/** The same box as in the app. Whatever is in it can be asked at once. The box always holds the whole question, and the writing is drawn on
+ * top, so nothing changes under the hands of somebody who touches it. */
+function Ask({ text, part, onText, onTouch, ask, open, busy }: { text: string; /** How much of it is written so far. Asking always sends all of it. */ part: number; onText: (t: string) => void; onTouch: () => void; /** Missing if there is no free credit to ask with. */ ask?: (q: string) => void; open: boolean; busy?: boolean }) {
   const send = () => { if (!busy && text.trim()) ask ? ask(text) : openSignIn(); };
   return (
     <div className="ask">
       <div className="box">
-        <textarea id="try" aria-label="Your question" placeholder="What would you never tell a chatbot?" value={text} rows={2} maxLength={400} spellCheck={false} onChange={(e) => onText(e.target.value)}
+        <span className={part < 1 ? 'write' : 'write done'}><textarea id="try" aria-label="Your question" placeholder="What would you never tell a chatbot?" value={text} rows={2} maxLength={400} spellCheck={false} onFocus={onTouch} onPointerDown={onTouch} onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          {part < 1 && <span aria-hidden="true">{soFar(text, part)}</span>}</span>
         <div><p className="note">{busy ? 'Opening your wallet…' : open ? 'Free, no account' : 'Nothing is sent until you press Ask'}</p><button className="primary" disabled={busy || !text.trim()} onClick={send}>Ask it as nobody</button></div>
       </div>
       <div className="who-asks" role="group" aria-label="Examples">{PEOPLE.map((x) => <button key={x.job} aria-pressed={text === x.asks} onClick={() => onText(x.asks)}>{x.job}</button>)}
@@ -91,7 +122,7 @@ function Ask({ text, onText, ask, open, busy }: { text: string; onText: (t: stri
 }
 
 /** What is on file afterwards: at a chatbot, and here. The question is really encrypted, with a throwaway key, to show what an outsider would hold. */
-function Record({ text, at, onTurn }: { text: string; at: Side; onTurn: (v: Side) => void }) {
+function Record({ text, part, at, onTurn }: { text: string; part: number; at: Side; onTurn: (v: Side) => void }) {
   const [sealed, setSealed] = useState('');
   useEffect(() => {
     let current = true;
@@ -107,7 +138,7 @@ function Record({ text, at, onTurn }: { text: string; at: Side; onTurn: (v: Side
   return (
     <section className={`record ${at}`} aria-label="What stays on file">
       <header><h2>What stays on file</h2><div role="group" aria-label="With"><button aria-pressed={!hidden} onClick={() => onTurn('chatbot')}>A chatbot</button><button aria-pressed={hidden} onClick={() => onTurn('outis')}>Outis</button></div></header>
-      <dl>{row('Who', who, 'Nobody')}{row('Paid with', paid, 'A proof that somebody paid')}{row('From', from, 'Somewhere in the mixnet')}{row('Asked', text || 'Nothing yet', sealed, true)}</dl>
+      <dl>{row('Who', who, 'Nobody')}{row('Paid with', paid, 'A proof that somebody paid')}{row('From', from, 'Somewhere in the mixnet')}{row('Asked', soFar(text, part) || 'Nothing yet', sealed, true)}</dl>
       {person && <p className="note">{person.who} is made up.</p>}
     </section>
   );

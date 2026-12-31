@@ -1,6 +1,6 @@
 // The one idea behind Outis: a question and the money that pays for it take different roads, and meet only as a proof.
 // Used on the first screen, so it must not import any wallet code.
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { clock, Icon, Mark, useNow } from './ui.tsx';
 
 type Stop = 'you' | 'nym' | 'outis' | 'machine' | 'wallet' | 'pool' | 'vault';
@@ -19,7 +19,7 @@ const learns = (test: boolean): Record<Stop, [string, string]> => ({
   vault: ['Deposits and withdrawals, in public, for anyone to check.', 'Any question, or that one was asked. Spending never touches the chain.'],
 });
 /** Seven stops on two roads. Choosing one shows what it learns. */
-export function Paths({ test }: { test: boolean }) {
+export const Paths = memo(function Paths({ test }: { test: boolean }) {
   const [at, setAt] = useState<Stop>('outis'), [knows, never] = learns(test)[at], stop = STOPS.find((s) => s.id === at)!;
   return (
     <div className="paths">
@@ -32,7 +32,7 @@ export function Paths({ test }: { test: boolean }) {
         <div><dt>{at === 'you' ? 'Worth knowing' : 'It never learns'}</dt><dd>{never}</dd></div></dl>
     </div>
   );
-}
+});
 
 export type Leg = 'connect' | 'credit' | 'prepare' | 'answer' | 'check';
 const TRIP = [['Your browser', 'laptop'], ['Nym mixnet', 'mix'], ['Outis', 'mark'], ['Machine', 'chip']] as const;
