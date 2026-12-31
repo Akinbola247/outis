@@ -18,6 +18,8 @@
 
 **A backup made with a passphrase is as strong as the passphrase.** We store it encrypted. Someone who stole our database could try passphrases against it. A backup made with a passkey has a random key, so there is nothing to try.
 
+**Coming back is easy for whoever has your Google account and your browser.** After you log out, that browser keeps the key to your backup. Someone who can also sign in with your Google account there gets the balance. Tick “Shared computer?” when you log out, and the key is removed.
+
 **Automatic backups have a time and a size.** We can see that a Google account, stored as a hash, saved something, and roughly when. That could be compared with deposits made at the same time. So the wallet waits a random 15 to 60 seconds before it saves, rounds the size up, and saves only when there is a new balance or Allowance, never when you ask something.
 
 **Logging out deletes this browser's copy.** The app saves the balance first if backups are on, and offers to turn them on if not. A Google backup holds the balance but not the conversations; a backup file holds both. Without either, what was there is gone.
