@@ -1,6 +1,6 @@
 # Outis
 
-**Private AI for teams. Hard budgets for you, no name for the AI provider.**
+**Ask as nobody. Private AI for questions that would give you away.**
 
 **Try it: [outis-testnet.fly.dev](https://outis-testnet.fly.dev)**, on BSC testnet. Continue with Google, or start free with no account. Answers come from real models in sealed hardware, and your question is encrypted to that hardware before it leaves your browser. This is a test deployment with a small daily budget for answers; when that is used up, it says so.
 
@@ -8,7 +8,7 @@
 
 Outis (“OO-tis”) is Greek for *nobody*. It is the name Odysseus gave the Cyclops.
 
-Teams that handle other people's secrets, such as law firms, clinics and newsrooms, want AI but cannot hand a provider a log of who asked what. Encrypting the question is not enough: the account, the payment and the network address still name the person asking. Outis removes all three, and lets a team lead set spending limits without seeing anyone's questions.
+Some questions are sensitive because of who asks them. A reporter's questions point to a source. A researcher's point to a study that people may attack. A company's AI agent gives away its next move. Encrypting the question is not enough, because the account, the payment and the network address still name the one asking. Outis removes all three. It also lets a newsroom, a lab or an agent's owner hand out hard budgets without seeing anyone's questions.
 
 1. **Start** with free credit in under a minute, or **fund** a Purse by card, with BNB through Privacy Pools, with shielded ZEC, or with BNB directly. The slow private routes run in the background while you ask.
 2. **Split** it into Allowances for people or agents. Each one is a link with a hard limit, down to a fraction of a cent.
@@ -22,15 +22,15 @@ Nothing to install, no wallet and no faucet. The app ticks these off as you go.
 
 1. **Ask.** Press *Ask it as nobody* on the landing page. The first question waits for the mixnet, usually 30 to 90 seconds, and shows where it is. The answer comes with a record of what each party saw, taken from the request that was really sent.
 2. **Test it.** On *Privacy*, compare the address our server sees with and without the mixnet, then let the page try to leak around it. *Save as a report* keeps the results.
-3. **Fund it privately.** *Add funds*, then *Start a $1 practice run*. We supply the test BNB. It goes through Privacy Pools and comes out at a fresh address, in 5 to 10 minutes. Every transaction is linked.
+3. **Fund it privately.** *Add funds*, then *Start a $1 practice run*. We supply the test BNB. It goes through Privacy Pools and comes out at a fresh address, in 5 to 10 minutes. Every transaction is linked. Or choose *Ask someone else to pay*, and open the link in a private window to be that someone.
 4. **Give an Allowance.** On *Team*, make a link and open it in a private window. You see what it spends, never what it asks.
 5. **Walk away.** On *Balance*, withdraw what is left to any address. The contract waits 10 minutes on testnet, so that a cheat can be stopped.
 
 | Track | Where to look |
 |---|---|
-| Nym | *Privacy* in the app, and [docs/ROUTING.md](docs/ROUTING.md): every flow, the address comparison, the bypass checks and the latency |
+| Nym | *Privacy* in the app, and [docs/ROUTING.md](docs/ROUTING.md): every flow, the addresses servers saw, the bypass checks and the latency. Questions and money use two separate mixnet connections |
 | Shielded ZEC × NoirWallet | *Add funds*, *Shielded ZEC*: a payment code for any Zcash wallet, or NoirWallet's adapter. [deployments/bsc-testnet.zec.json](deployments/bsc-testnet.zec.json) is a full run with real testnet ZEC |
-| Privacy Pools v2 | The practice run. The SDK makes the deposit, finds the note, proves the withdrawal and sends it through the relayer: [packages/pool](packages/pool/src) |
+| Privacy Pools v2 | The practice run, and *Ask someone else to pay*: a one-time payment request, paid by a **private transfer inside the pool**, then withdrawn by somebody who never held BNB. Deposit, transfer, first-time key registration and relayed withdrawal all use 0xbow's SDK: [packages/pool](packages/pool/src). [What stays private](#privacy-pools-in-short) |
 
 ## Why not just use ChatGPT or Claude?
 
@@ -44,6 +44,18 @@ For most questions, do. Their models are stronger than the open ones Outis can r
 | Team budgets | A seat per person, with admin access to usage | A link with a hard limit. The lead sees totals, never questions |
 | Agents | An API key that names your company | The same link, which can never spend more than its limit |
 | Leftover money | Credit with the provider | Crypto deposits can be withdrawn from the contract without us |
+
+## Privacy Pools, in short
+
+**The problem.** Whoever pays for an AI balance on a public chain ties it to a wallet, and wallets have names. An employer or an editor who pays for someone else ties the two together forever.
+
+**What we use from the v2 SDK.** Key derivation from the wallet's own seed, deposits, approval proofs, one-time payment requests, transfers inside the pool, key registration together with a first withdrawal, relayed withdrawals with a fee quote, and note scanning from saved state.
+
+**What stays private.** Which deposit paid for which Purse. For a payment link, the chain shows neither who paid whom nor how much. **What does not:** that an address put money into the pool, how much, and that some amount later came out to a new address.
+
+## What came before
+
+Paying for AI calls with a zero-knowledge proof is not our idea. Davide Crapis and Vitalik Buterin [described it](https://ethresear.ch/t/zk-api-usage-credits-llms-and-beyond/24104) in February 2026, and in October the Ethereum Foundation and the Open Anonymity Project launched [zkAPI](https://theblock.co/news/defi/2026-10-01-ethereum-foundation-launches-zkapi-417504) on Ethereum. With zkAPI the provider can't tell who paid, but it still reads the question and sees the network address. Outis adds the parts around it: the question is encrypted to attested hardware, everything travels through Nym, the money arrives through Privacy Pools or shielded ZEC, and a balance can be split into budgets for people and agents. It settles on BNB Chain. [The full comparison](docs/ARCHITECTURE.md#what-came-before) also says what zkAPI does better.
 
 ## What it looks like
 
@@ -86,7 +98,7 @@ Each of these was made by the test scripts below. Every step is in [deployments/
 | Test dollar | [0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4](https://testnet.bscscan.com/address/0x8856ba30e7b82dd3f60c315d5c0ce3b9012796d4) |
 | Privacy Pools v2, our test copy | [0x99a620981658Cb4787D7dB5A907896119d9f2A17](https://testnet.bscscan.com/address/0x99a620981658Cb4787D7dB5A907896119d9f2A17) |
 
-**What is not proven yet:** answers from real attested models need NEAR AI credit, which the demo server does not have. Google sign-in and card payments pass their tests against stand-ins. Nothing runs on mainnet.
+**What is not proven yet:** Google sign-in and card payments pass their tests against stand-ins, but have not been used by real customers. NoirWallet's adapter is built in, but has not been tried with the real wallet. Nothing runs on mainnet.
 
 ## Run it
 
@@ -123,6 +135,8 @@ pnpm typecheck && forge test --root contracts
 pnpm --filter @outis/core test && pnpm --filter @outis/pool test
 pnpm --filter @outis/gateway test
 pnpm e2e:ui                      # clicks through the whole app in Chrome, on a private copy of testnet
+pnpm e2e:pay                     # two browsers: one asks, the other pays inside Privacy Pools
+pnpm live                        # the deployed app in real browsers: Nym, Privacy Pools, a real model and a withdrawal, about 25 minutes
 pnpm e2e bsc-testnet pool nym    # the whole product, live; saves every transaction hash to deployments/
 pnpm e2e:zec bsc-testnet         # the same, paid in real shielded testnet ZEC
 pnpm nym:report                  # measures what leaves the browser; writes docs/ROUTING.md
@@ -146,4 +160,4 @@ pnpm nym:report                  # measures what leaves the browser; writes docs
 
 [Nym](https://nym.com) for the network, [Privacy Pools v2](https://github.com/0xbow-io/privacy-pools-v2-monorepo) by 0xbow and [Zcash](https://z.cash) for funding, [NoirWallet's adapter](https://github.com/NoirWallet/zcash-wallet-adapter) for paying in ZEC, [NEAR AI Cloud](https://near.ai) for attested models, and BNB Smart Chain for settlement.
 
-0xbow's contracts are licensed for testing only, so they are fetched at build time and never included here. Mainnet uses 0xbow's own deployment.
+Outis is [MIT licensed](LICENSE). It uses two GPL-3.0 libraries: circomlib in the circuits and snarkjs for proofs. 0xbow's contracts are licensed for testing only, so they are fetched at build time and never included here. Mainnet uses 0xbow's own deployment.

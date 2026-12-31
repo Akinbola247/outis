@@ -56,6 +56,25 @@ A cancelled exit also records the next note onchain. If the operator had withhel
 
 If the connection drops, the wallet sends the same payment again and gets the stored answer. If the model fails, the refund is the full hold. Secrets come from a seed, so a wallet that missed an answer recovers its balance with `/v1/recover`.
 
+## Two mixnet connections
+
+A server behind the mixnet can't see an address, but it can see which exit a request used. Everything that leaves through one exit in one visit looks like one person. So the wallet keeps two connections, each with its own Nym client and its own exit:
+
+- **Questions**, with their payment proofs, and everything needed to check the hardware.
+- **Whatever could name someone**: signing in, backups, card and ZEC orders, claiming a deposit, BNB Chain and Privacy Pools. It opens the first time it is needed.
+
+[apps/web/src/net.ts](../apps/web/src/net.ts) decides which one a request takes. After three lost requests in a row a connection is replaced, through another exit. If the mixnet can't be reached, nothing is sent.
+
+## Asking somebody else to pay
+
+Privacy Pools v2 can move money between two people inside the pool. Outis uses that for payment links:
+
+1. The asker's wallet makes a one-time request with the SDK and puts it in a link with an amount. The link holds no address.
+2. The payer's wallet puts BNB into the pool, waits for approval, and then pays the request inside the pool, through the relayer. The transaction shows no payer, no recipient and no amount.
+3. The asker's wallet finds the new note, withdraws it to a fresh address through the relayer, and funds a Purse. The first withdrawal also registers the wallet's keys with the pool, so the asker never needs BNB for fees.
+
+A firm can fund a person this way without the chain showing that it did.
+
 ## Credit: starting in seconds
 
 An onchain deposit takes minutes, so there are two ways to start without one. Both give a normal signed note with deposit id 1, which is not a real deposit: the note spends like any other, but the contract will not pay it out. That also keeps a stolen card from becoming crypto.
@@ -75,6 +94,23 @@ The wallet prepares its deposit as usual, but with the gateway as sender, and ge
 - A payment whose memos name two orders is credited to neither, because the wallet reports one total per transaction.
 - Short or late payments count at the current price, and a top-up completes them.
 - The price is the middle of at least three exchanges that agree within 2%.
+
+## What came before
+
+The payment design follows [ZK API Usage Credits: LLMs and Beyond](https://ethresear.ch/t/zk-api-usage-credits-llms-and-beyond/24104) by Davide Crapis and Vitalik Buterin, from February 2026: deposit once, prove in zero knowledge that you can pay for a call, and get back what it did not cost. In October 2026 the Ethereum Foundation and the Open Anonymity Project launched [zkAPI](https://theblock.co/news/defi/2026-10-01-ethereum-foundation-launches-zkapi-417504), which puts that idea on Ethereum mainnet. Outis was written separately and shares no code with it. We did not invent paying for AI with a proof. What differs:
+
+| | zkAPI | Outis |
+|---|---|---|
+| Paying | A proof gets a short-lived key with a spending limit, or pays through a relay | A proof for every question. No key ties two questions together |
+| Who can read the question | The AI provider | Only attested hardware. It is encrypted before it leaves the browser. That limits us to open models |
+| Network address | Seen by the provider. The Foundation suggests Tor to those who need more | The Nym mixnet, always, with separate connections for questions and money |
+| Sharing a budget | We found nothing about it | Allowances: a link with a hard limit, for a person or an agent |
+| Where money comes from | A deposit on Ethereum | Privacy Pools or shielded ZEC, settled on BNB Chain, or a card |
+| Leftover money | Can be withdrawn onchain without the operator | The same |
+
+zkAPI has what Outis lacks: strong closed models, a mainnet deployment and a larger team behind it. The zkAPI column is our reading of public descriptions from December 2026.
+
+[NEAR AI](https://near.ai) runs the attested models Outis uses, and anyone can buy from it directly. It then knows the account and the payment. Outis removes those two.
 
 ## What the gateway keeps
 

@@ -6,6 +6,10 @@
 
 **It relies on the hardware.** The guarantee that nobody reads your question comes from Intel, AMD and NVIDIA attestation. Physical attacks on such machines have been published. Outis checks the attestation; it cannot detect a machine whose owner has broken it open.
 
+**We serve the app, so you are trusting the code we serve.** This is the biggest limit. The wallet runs in a web page that comes from our server. A dishonest version of that page could read questions as you type them and spend or withdraw your balance. The proofs and the hardware checks protect you from our gateway, not from a page we changed. The code is in this repository, so you can build it and run your own copy against our gateway. An installable app with signed releases would fix this properly. It does not exist yet.
+
+**Questions in one visit can look related.** They leave the mixnet through the same exit, so our server can guess that they come from one visitor, though not who. Signing in, paying and moving money use a second connection with another exit, so that they can't be matched to questions by address. The size of a question and the time it was asked are visible too, and somebody with a very regular pattern stands out.
+
 **It is only as anonymous as its crowd.** With few users, timing gives things away: a deposit and a first question a minute apart probably belong together. Waiting helps, and so does using the standard amounts. The first $10 Purse of the day is not very anonymous.
 
 **Starting fast costs some of that crowd.** If you sign in with Google or pay by card and ask a question a few seconds later, someone watching our server live could guess the two belong together. The server records only the day. To be harder to match, add funds first and ask later.
@@ -28,7 +32,13 @@
 
 **Shielded ZEC needs brief trust.** Between your ZEC arriving and our deposit on BNB Chain, usually a few minutes, Outis holds your money. The gateway also knows that a certain deposit was paid in ZEC, though not by whom.
 
-**The operator can stall, but not steal a deposit.** It could refuse to answer or withhold a refund. You can then withdraw through the contract from your last good balance. It cannot take an unspent deposit before the deposit expires.
+**The gateway can stall, but not steal a deposit.** It could refuse to answer or withhold a refund. You can then withdraw through the contract from your last good balance. It cannot take an unspent deposit before the deposit expires.
+
+**Opening the wallet looks up balances together.** If you hold several balances, the wallet asks about them one after another in one visit, so our server could guess that they belong to one wallet.
+
+**A chain server sees deposit and withdrawal.** The wallet reads BNB Chain through the mixnet, but everything about one Privacy Pools run goes over the same connection. Whoever runs that chain server could guess that the two ends belong together. Leaving the money in the pool for a while and coming back later gives you a new exit.
+
+**A payment link is a one-time request.** Whoever pays learns the amount, and you know who you sent the link to. If you cancel while somebody is paying, that payment is lost. The app says so next to the button. Money the payer had left over stays in the pool under the payer's wallet.
 
 **Withdraw before the deposit expires.** Afterwards you can still spend the balance, but not withdraw it.
 
