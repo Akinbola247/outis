@@ -4,28 +4,30 @@ import { renderSVG } from 'uqr';
 import { formatEther } from 'viem';
 import type { CardJob } from './credits.ts';
 import { short, usd, zec, zecLink, type Engine, type Funding, type Via } from './engine.ts';
+import type { PoolRequest } from '@outis/pool';
 import { left, PLAN, STEPS } from './Progress.tsx';
 import { clock, Copy, duration, Failed, Tx, useAction, useNow } from './ui.tsx';
 
-export type Way = 'card' | Via;
+export type Way = 'card' | Exclude<Via, 'pay'>;
 const U = 1_000_000n;
 export function Fund({ engine, zcash, first, close }: { engine: Engine; zcash: GatewayInfo['zcash']; first?: Way; close: () => void }) {
   const f = engine.state.funding, { pool } = engine.config, card = engine.credits.offer.card, was = useRef(false);
   const [amount, setAmount] = useState(10n * U), [way, setWay] = useState<Way>(first ?? (card ? 'card' : pool ? 'pool' : 'straight')), [showCard, setShowCard] = useState(!f);
   useEffect(() => { if (f) was.current = true; else if (was.current) close(); }, [f]);
   if (f && !showCard) return <><FundProgress engine={engine} f={f} />{card && <button className="link" onClick={() => { setShowCard(true); setWay('card'); }}>In a hurry? Pay by card meanwhile</button>}</>;
-  const option = (v: Way, name: string, time: string, text: string) => <label className="option"><input type="radio" name="route" checked={way === v} onChange={() => setWay(v)} /><span><b>{name}</b><em>{time}</em><small>{text}</small></span></label>;
+  const option = (v: Way, name: string, time: string, text: string) => <label className="option"><input type="radio" name="route" checked={way === v} onChange={() => { setWay(v); if (amount === U) setAmount(10n * U); }} /><span><b>{name}</b><em>{time}</em><small>{text}</small></span></label>;
   return (
     <>
       {engine.config.practice && pool && !f && way !== 'card' && <div className="practice"><p><b>Try the private route with our test BNB</b>We send you enough for $1. It goes through Privacy Pools and comes out at a fresh address, with only a zero-knowledge proof between the two. It takes 5 to 10 minutes, in the background.</p>
         <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(U, 'pool', true); }}>Start a $1 practice run</button></div>}
-      <fieldset><legend>{engine.config.practice && !f && way !== 'card' ? 'Or bring your own' : 'Amount'}</legend><div className="choices">{[10n, 25n, 100n].map((n) => <label key={String(n)}><input type="radio" name="amount" checked={amount === n * U} onChange={() => setAmount(n * U)} />${String(n)}</label>)}</div>
-        <p className="note">Everyone uses the same three amounts, so yours does not stand out.</p></fieldset>
+      <fieldset><legend>{engine.config.practice && !f && way !== 'card' ? 'Or bring your own' : 'Amount'}</legend><div className="choices">{(way === 'asked' && engine.config.practice ? [1n, 10n, 25n, 100n] : [10n, 25n, 100n]).map((n) => <label key={String(n)}><input type="radio" name="amount" checked={amount === n * U} onChange={() => setAmount(n * U)} />${String(n)}</label>)}</div>
+        <p className="note">Everyone uses the same {way === 'asked' && engine.config.practice ? 'amounts' : 'three amounts'}, so yours does not stand out.</p></fieldset>
       <fieldset><legend>Pay with</legend>
         {card && option('card', 'Card', 'About 30 seconds', 'You pay on Stripe’s page. We can’t tell which questions a card paid for. This balance can be spent, not withdrawn.')}
         {!f && <>
           {option('straight', 'BNB from your wallet', 'About a minute', 'Anyone can see that you funded Outis, but not what you ask or when. You can withdraw what you don’t use.')}
           {pool && option('pool', 'BNB, privately', pool.official ? 'Up to an hour' : '5 to 10 minutes', 'Goes through Privacy Pools first, so nobody can link the balance to your wallet. It runs in the background.')}
+          {pool && option('asked', 'Ask someone else to pay', 'When they do', 'You get a link for an editor, a client or a friend. They pay from inside Privacy Pools and don’t learn who you are. BNB Chain shows neither of you.')}
           {zcash && option('zec', 'Shielded ZEC', zcash === 'main' ? 'About 12 minutes' : 'About 5 minutes', 'Your payment is hidden on Zcash. Outis then makes the deposit, so for a few minutes you are trusting us with it.')}</>}
       </fieldset>
       {way === 'card' ? <PayCard key={String(amount)} engine={engine} amount={amount} close={close} /> : <button className="primary" onClick={() => { setShowCard(false); engine.startFunding(amount, way); }}>Continue</button>}
@@ -47,18 +49,34 @@ function FundProgress({ engine, f }: { engine: Engine; f: Funding }) {
   return (
     <>
       {f.step === 'send' && f.practice && <p>Sending test BNB to a new address in this browser. Nothing for you to do.</p>}
-      {f.step === 'send' && !f.practice && <div className="send"><p>{need ? <>Send <b>{formatEther(need)} BNB</b> on {engine.config.chainId === 97 ? 'BSC Testnet' : 'BNB Smart Chain'}. It becomes {usd(f.amount)} after network fees.</> : 'Getting today’s price through the mixnet…'}</p>
+      {f.step === 'send' && !f.practice && <div className="send"><p>{need ? <>Send <b>{formatEther(need)} BNB</b> on {engine.config.chainId === 97 ? 'BSC Testnet' : 'BNB Smart Chain'}. {f.via === 'pay' ? `They get ${usd(f.amount)} to ask with.` : `It becomes ${usd(f.amount)} after network fees.`}</> : 'Getting today’s price through the mixnet…'}</p>
         {need && extension && <button className="primary" disabled={busy} onClick={() => void run(() => engine.payWithWallet())}>{busy ? 'Check your wallet…' : 'Pay from my browser wallet'}</button>}
         {need && <><p className="note">{extension ? 'Or send it yourself to this address:' : 'Send it to this address:'}</p><Copy text={address} /></>}
         <Failed>{error}</Failed>
         {engine.config.faucet && <p className="note">Get free test BNB from the <a href={engine.config.faucet} target="_blank" rel="noreferrer">BNB Chain faucet</a>.</p>}</div>}
       {f.step === 'zec' && <PayZec engine={engine} f={f} />}
+      {f.step === 'link' && <PayLink engine={engine} f={f} />}
       <ol className="steps">{steps.map((x, i) => <li key={x} className={i < at ? 'past' : i === at ? 'now' : ''}>{x === 'send' && f.practice ? 'Getting test BNB' : STEPS[x]}{i === at && f.since && <time>{clock(now - f.since)}</time>}</li>)}</ol>
       {f.txs.length > 0 && <ul className="txs">{f.txs.map((t) => <li key={t.hash}><Tx engine={engine} hash={t.hash}>{t.label}</Tx></li>)}</ul>}
-      {f.error ? <Failed>{f.error} <button className="link" onClick={() => void engine.runFunding()}>Try again</button></Failed> : f.step !== 'send' && f.step !== 'zec' && <p className="note">{left(engine, f, now) > 5 ? `Usually about ${duration(left(engine, f, now))} more. ` : ''}You can close this. It carries on, and picks up again if you reload.</p>}
-      {(f.step === 'send' || (f.step === 'zec' && !Number(f.order?.received))) && <button onClick={() => engine.cancelFunding()}>Cancel</button>}
+      {f.error ? <Failed>{f.error} <button className="link" onClick={() => void engine.runFunding()}>Try again</button></Failed> : f.step !== 'send' && f.step !== 'zec' && f.step !== 'link' && <p className="note">{left(engine, f, now) > 5 ? `Usually about ${duration(left(engine, f, now))} more. ` : ''}You can close this. It carries on, and picks up again if you reload.</p>}
+      {(f.step === 'send' || f.step === 'link' || (f.step === 'zec' && !Number(f.order?.received))) && <button onClick={() => engine.cancelFunding()}>Cancel</button>}
     </>
   );
+}
+
+function PayLink({ engine, f }: { engine: Engine; f: Funding }) {
+  if (!f.request) return <p className="note">Making a link…</p>;
+  return <div className="send"><p>Send this link to whoever pays for you. It asks for {usd(f.amount)} and doesn’t say who you are.</p><Copy text={engine.payLink()} />
+    {f.request.expiresAt && <p className="note">It works until {new Date(Number(f.request.expiresAt)).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Money sent to a link you cancel is lost, so only cancel one that nobody has paid.</p>}</div>;
+}
+/** What someone sees who opens such a link. */
+export function PayFor({ engine, amount, request, onPay }: { engine: Engine; amount: string; request: PoolRequest; onPay: () => void }) {
+  const late = !!request.expiresAt && Date.now() > Number(request.expiresAt), busy = !!engine.state.funding, pay = (practice: boolean) => { engine.startFunding(BigInt(amount), 'pay', practice, request); onPay(); };
+  if (late) return <p>This link has run out. Ask for a new one.</p>;
+  return <><p>Somebody asks you to pay for {usd(amount)} of private AI. You pay in BNB, and it reaches them through Privacy Pools.</p>
+    <ul><li>They don’t learn who paid.</li><li>You don’t learn who they are.</li><li>BNB Chain shows that you used Privacy Pools, not whom you paid or how much.</li></ul>
+    <button className="primary" disabled={busy} onClick={() => pay(false)}>Pay with BNB</button>{engine.config.practice && <button disabled={busy} onClick={() => pay(true)}>Pay with our test BNB</button>}
+    {busy && <p className="note">Another payment is still on its way here. Open the link again when it has arrived.</p>}</>;
 }
 
 function PayZec({ engine, f }: { engine: Engine; f: Funding }) {

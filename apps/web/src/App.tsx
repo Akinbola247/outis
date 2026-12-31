@@ -3,10 +3,11 @@ import type { GatewayInfo } from '@outis/core';
 import { Account, LogOut, Protect } from './Account.tsx';
 import { Chat } from './Chat.tsx';
 import { short, usd, type Chat as Chats, type Engine } from './engine.ts';
-import { Fund, type Way } from './Fund.tsx';
+import type { PoolRequest } from '@outis/pool';
+import { Fund, PayFor, type Way } from './Fund.tsx';
 import { connect, network } from './net.ts';
 import { Balance, Privacy, Restore, Team } from './pages.tsx';
-import { Progress } from './Progress.tsx';
+import { doing, Progress } from './Progress.tsx';
 import { Tour } from './Tour.tsx';
 import { Dialog, Google, Icon, Mark, Theme } from './ui.tsx';
 import { closeSignIn } from './SignIn.tsx';
@@ -20,10 +21,10 @@ function byAge(chats: Chats[]) {
 }
 /** `first` is what someone clicked on the first screen while the wallet was still loading. That screen is drawn by Shell, and `show` sets
  * what is on it, or takes it away. */
-export function App({ engine, first, show }: { engine: Engine; first?: Begin; show: (front: Front | null) => void }) {
+export function App({ engine, first, pay, show }: { engine: Engine; first?: Begin; /** Somebody's request, from the link that was opened. */ pay?: { amount: string; request: PoolRequest }; show: (front: Front | null) => void }) {
   const s = useSyncExternalStore(engine.subscribe, engine.get), net = useSyncExternalStore(network.subscribe, network.get), direct = net.status.route === 'direct';
   const [view, setView] = useState<View>('chat'), [chat, setChat] = useState<string | null>(null), [menu, setMenu] = useState(false), [fund, setFund] = useState<Way | true | null>(null);
-  const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false), [draft, setDraft] = useState('');
+  const [info, setInfo] = useState<GatewayInfo>(), [problem, setProblem] = useState(''), [leaving, setLeaving] = useState(false), [asked, setAsked] = useState(pay), [draft, setDraft] = useState('');
   const start = () => {
     setProblem('');
     connect().then(() => engine.client.info()).then((i) => { setInfo(i); void engine.runFunding(); void engine.credits.run(); void engine.credits.watch(); return engine.sync(); }).then(() => void engine.reachChain()).catch((e) => setProblem(short(e)));
@@ -47,13 +48,14 @@ export function App({ engine, first, show }: { engine: Engine; first?: Begin; sh
   useEffect(() => { if (!isNew) closeSignIn('replaceState'); }, [isNew]);
   const go = (v: View, c: string | null = null) => { setView(v); setChat(c); setMenu(false); };
   // Once, right after signing in. It closes by itself when backups are on.
-  const ask = !holder && !!s.writer && !s.safe && !s.offered?.backup && !s.later && !s.free && !leaving && fund === null;
+  const ask = !holder && !!s.writer && !s.safe && !s.offered?.backup && !s.later && !s.free && !leaving && !asked && fund === null;
   const dialogs = <>
-    <Dialog open={fund !== null} title={s.funding ? `Adding ${usd(s.funding.amount)}` : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
+    <Dialog open={fund !== null} title={s.funding ? doing(s.funding) : 'Add funds'} onClose={() => setFund(null)}><Fund engine={engine} zcash={info?.zcash ?? null} first={fund === true || fund === null ? undefined : fund} close={() => setFund(null)} /></Dialog>
     <Dialog open={!!s.offered?.backup} title="Welcome back" onClose={() => engine.update((x) => { x.offered = undefined; x.later = true; })}><Restore engine={engine} /></Dialog>
     <Dialog open={ask} title="Never lose your balance" onClose={() => engine.update((x) => { x.later = true; })}><p>You’re signed in. Turn this on once and your balance saves itself from now on, locked so that not even we can open it.</p><Protect engine={engine} /></Dialog>
+    <Dialog open={!!asked} title="Pay for somebody" onClose={() => setAsked(undefined)}>{asked && <PayFor engine={engine} {...asked} onPay={() => { setAsked(undefined); setFund(true); }} />}</Dialog>
     <Dialog open={leaving} title="Log out" onClose={() => setLeaving(false)}><LogOut engine={engine} /></Dialog></>;
-  const strip = <><Progress engine={engine} net={net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
+  const strip = <><Progress engine={engine} net={s.funding ? net.named.state : net.status.state} quiet={!!s.asking && view === 'chat' && chat === s.asking.chat} onOpen={() => setFund(true)} />{problem && <p className="strip bad" role="alert">{problem} <button className="link" onClick={start}>Try again</button></p>}</>;
   // Known from the settings file, so nobody types a secret before seeing it.
   const { config } = engine, test = (info?.provider ?? config.provider) === 'test', warning = test && <p className="strip">{TEST_MODEL}</p>;
   useLayoutEffect(() => show(isNew ? { offer: engine.credits.offer, testnet: config.chainId === 97, test, proof: config.proof, explorer: config.explorer, net: status, onBegin: begin } : null));

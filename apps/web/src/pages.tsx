@@ -117,7 +117,7 @@ export function Privacy({ flows, status, test, direct, engine }: { flows: Flow[]
             : <p>Our server reports the address it sees: directly, when you ask, and when you sign in or pay. Those last two never share a connection. The direct request is made only for this test.</p>}
           <button disabled={address.busy} onClick={() => void address.run(async () => { setSeen(await compareAddresses(engine.config.gatewayUrl)); done(); })}>{address.busy ? 'Asking through the mixnet…' : seen ? 'Compare again' : 'Compare'}</button><Failed>{address.error}</Failed></section>
         <section className="card"><h2>Can this page go around it?</h2>
-          {leaks ? <ul className="leaks">{leaks.map((x) => <li key={x.name} className={x.blocked ? '' : 'failed'}>{x.name}<b>{x.blocked ? 'Blocked' : 'Not blocked'}</b></li>)}</ul>
+          {leaks ? <><ul className="leaks">{leaks.map((x) => <li key={x.name} className={x.blocked ? '' : 'failed'}>{x.name}<b>{x.blocked ? 'Blocked' : 'Not blocked'}</b></li>)}</ul><p className="note">One door has to stay open: the sockets Nym itself uses. Hostile code inside this page could find them, so Outis loads no code from other companies.</p></>
             : <p>Eight ways a web page can reach another server without telling you. Each should be blocked.</p>}
           <button disabled={leak.busy || direct} onClick={() => void leak.run(async () => { setLeaks(await tryToLeak()); done(); })}>{leak.busy ? 'Trying…' : leaks ? 'Try again' : 'Try to leak'}</button>{direct && <p className="note">Not in this build: it connects directly.</p>}<Failed>{leak.error}</Failed></section>
       </div>

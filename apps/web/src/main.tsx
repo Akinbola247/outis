@@ -20,8 +20,9 @@ if (back) finished(back === 'paid' ? 'Paid' : 'Not paid', back === 'paid' ? 'Clo
 else if (answer && await handOver(answer)) finished('Signed in', 'Close this window to go back to Outis.');
 else try {
   const config = await (await fetch('/config.json')).json();
-  const link = location.hash.match(/^#allowance=([\w-]+)$/)?.[1];
-  const invite = link ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(link.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)))) : undefined;
+  const [, kind, link] = location.hash.match(/^#(allowance|pay)=([\w-]+)$/) ?? [];
+  const content = link ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(link.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)))) : undefined, invite = kind === 'allowance' ? content : undefined, pay = kind === 'pay' ? content : undefined;
+  if (pay) history.replaceState(null, '', '/');
   // The wallet is large. Someone new sees the first screen at once, and what they click there is remembered until it has loaded.
   let first: Begin | undefined, open: (() => void) | undefined;
   const front = (): Front => ({ offer: config.credit ?? NONE, testnet: config.chainId === 97, test: config.provider === 'test', proof: config.proof, explorer: config.explorer, net: { state: 'connecting', direct: false }, busy: !!first, onBegin: (b) => { first = b; (open ?? early)(); } });
@@ -32,6 +33,6 @@ else try {
   if (answer) engine.credits.answer(answer);
   onAnswer(engine.credits.answer);
   // A click can still land on the first screen after this and before the browser has drawn the app. It must not bring that screen back.
-  open = () => root.render(<Shell early={isNew ? front() : null} app={(show) => <App engine={engine} first={first} show={show} />} />);
+  open = () => root.render(<Shell early={isNew ? front() : null} app={(show) => <App engine={engine} first={first} pay={pay} show={show} />} />);
   open();
 } catch (e) { message('Outis could not start', e instanceof Error ? e.message : String(e)); }

@@ -1,7 +1,7 @@
 // The wallet: keys, balances, funding steps, questions and exits. State lives in this browser only.
 import { CREDIT_DID, createProver, GatewayError, deriveSeed, funderAbi, MAX_BODY, newSeed, OutisClient, ownerHash, ownerSecret, PrivateAI, proveExit, proveIssue, toSolidity, wirePoint, vaultAbi, CallFailed,
   type Circuit, type CreditInfo, type Message, type Note, type Receipt, type ZecOrder } from '@outis/core';
-import type { PoolConfig, PoolNote, PoolWallet } from '@outis/pool';
+import type { PoolConfig, PoolNote, PoolRequest, PoolWallet } from '@outis/pool';
 import { createPublicClient, createWalletClient, defineChain, encodeFunctionData, formatEther, http, keccak256, parseAbi, toHex, type Address, type Hex } from 'viem';
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { Credits, type CardJob, type FreeJob } from './credits.ts';
@@ -17,9 +17,10 @@ export interface Config {
   /** Test network only: our server hands out test BNB for a $1 run. */ practice?: boolean; /** Transactions anyone can look up. */ proof?: Proven[];
 }
 export interface Proven { what: string; hash: Hex }
-export type Via = 'pool' | 'straight' | 'zec';
-export type Step = 'send' | 'zec' | 'credit' | 'pool' | 'approval' | 'withdraw' | 'deposit' | 'claim' | 'done';
-export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; error?: string; /** When the current step began. */ since?: number; /** Paid with test BNB from our server. */ practice?: boolean; /** The BNB asked for, in wei. What is on screen and what the wallet waits for are this one number. */ need?: { wei: string; at: number } }
+/** `asked` waits for somebody else to pay. `pay` is the other side of that: this wallet pays for someone it does not know. */
+export type Via = 'pool' | 'straight' | 'zec' | 'asked' | 'pay';
+export type Step = 'send' | 'zec' | 'link' | 'gift' | 'credit' | 'pool' | 'approval' | 'withdraw' | 'deposit' | 'claim' | 'done';
+export interface Funding { salt: number; amount: string; via: Via; step: Step; txs: { label: string; hash: Hex }[]; order?: ZecOrder; /** What the payer is given, on both sides. */ request?: PoolRequest; /** The secrets that find the payment. */ secrets?: string; /** The payment may have gone out already. */ tried?: boolean; error?: string; /** When the current step began. */ since?: number; /** Paid with test BNB from our server. */ practice?: boolean; /** The BNB asked for, in wei. What is on screen and what the wallet waits for are this one number. */ need?: { wei: string; at: number } }
 export interface Purse { salt: number; start: string; note: Stored; expiry: number }
 export interface Allowance { id: string; name: string; start: Stored; limit: string; spent: string; calls: number; takenBack?: boolean }
 export interface Exit { nullifier: string; balance: string; to: Address; readyAt: number; salt: number; startTx: Hex; doneTx?: Hex; cancelled?: boolean }
@@ -111,7 +112,7 @@ export class Engine {
   #account(kind: 'in' | 'out', salt: number) { return privateKeyToAccount(`0x${deriveSeed(this.state.seed, 'wallet', kind, salt)}`); }
   #wallet(kind: 'in' | 'out', salt: number) { return createWalletClient({ chain: this.#chain, transport: this.#transport(), account: this.#account(kind, salt) }); }
   fundingAddress(salt = this.state.funding?.salt ?? this.state.nextSalt) { return this.#account('in', salt).address; }
-  #payer(f: { via: Via }) { return f.via === 'pool' ? 'out' as const : 'in' as const; }
+  #payer(f: { via: Via }) { return f.via === 'pool' || f.via === 'asked' ? 'out' as const : 'in' as const; }
 
   /** Public RPC servers disagree about the gas price, sometimes several times over, so this takes the middle of what five answers say. */
   async #gasPrice(): Promise<bigint> { const p = await Promise.all([1, 2, 3, 4, 5].map(() => this.#pub.getGasPrice())); return p.sort((a, b) => (a < b ? -1 : 1))[2]!; }
@@ -126,11 +127,13 @@ export class Engine {
   }
 
   // ── Fund ──
-  startFunding(amount: bigint, via: Via, practice = false) {
-    this.update((s) => { s.funding = { salt: s.nextSalt++, amount: String(amount), via, step: via === 'zec' ? 'zec' : 'send', txs: [], since: Date.now(), practice }; });
+  startFunding(amount: bigint, via: Via, practice = false, request?: PoolRequest) {
+    this.update((s) => { s.funding = { salt: s.nextSalt++, amount: String(amount), via, step: via === 'zec' ? 'zec' : via === 'asked' ? 'link' : 'send', txs: [], since: Date.now(), practice, request }; });
     void this.runFunding();
   }
-  cancelFunding() { this.update((s) => { if (s.funding?.step === 'send' || (s.funding?.step === 'zec' && !Number(s.funding.order?.received))) s.funding = null; }); }
+  /** The request sits after the #, like an Allowance. It names no address. */
+  payLink() { return `${location.origin}/#pay=${btoa(JSON.stringify({ amount: this.state.funding!.amount, request: this.state.funding!.request })).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}`; }
+  cancelFunding() { this.update((s) => { if (s.funding?.step === 'send' || s.funding?.step === 'link' || (s.funding?.step === 'zec' && !Number(s.funding.order?.received))) s.funding = null; }); }
   /** Carries funding forward from whatever step it reached, including after a reload. */
   async runFunding() {
     if (this.#funding || !this.state.funding) return;
@@ -143,13 +146,16 @@ export class Engine {
       this.update((s) => { if (s.funding) s.funding.error = short(e); });
     } finally { this.#funding = false; }
   }
+  /** What a payer sends: the request itself, the pool's and the relayer's fees, and at least what the pool accepts. */
+  #toPay(value: bigint, gas: bigint) { const v = value + gas * 10_000_000n, least = BigInt(Math.round(Number(this.config.pool!.minDepositBNB) * 1e18)) + gas * 5_000_000n; return roundDown(v > least ? v : least) + STEP; }
   #next(step: Step, label?: string, hash?: Hex) { this.update((s) => { Object.assign(s.funding!, { step, since: Date.now() }); if (hash) s.funding!.txs.push({ label: label!, hash }); }); }
   /** The pool session that saw the approval, kept for the withdrawal. Opening another through the mixnet takes a minute or more. */
   #open?: { salt: number; w: PoolWallet; note: PoolNote };
   async #pool(salt: number, withSigner: boolean) {
     const [{ PoolWallet }, c] = [await import('@outis/pool'), this.config.pool!];
+    const f = this.state.funding, asked = f?.salt === salt && f.via === 'asked'; // whoever was paid by somebody else signs once, and the relayer sends it
     return PoolWallet.open({ ...c, chainId: this.config.chainId, rpcUrl: this.config.rpcUrl }, deriveSeed(this.state.seed, 'pool', salt), this.fundingAddress(salt),
-      { urls: [`${location.origin}/pool-circuits`] }, withSigner ? this.#wallet('in', salt) : undefined);
+      { urls: [`${location.origin}/pool-circuits`] }, withSigner || asked ? this.#wallet('in', salt) : undefined, asked ? f.secrets : undefined);
   }
   async #fundStep(f: Funding) {
     if (f.step === 'zec' || f.step === 'credit') return this.#zecStep(f);
@@ -157,7 +163,7 @@ export class Engine {
     if (f.step === 'send') {
       let refused: Error | undefined;
       if (!f.need || (Date.now() - f.need.at > 1_800_000 && (await patiently(() => balance('in'))) === 0n)) {
-        const wei = String(await patiently(() => this.bnbNeeded(amount, f.via === 'pool')));
+        const wei = String(await patiently(async () => f.via === 'pay' ? this.#toPay(BigInt(f.request!.amount), gas) : this.bnbNeeded(amount, f.via === 'pool')));
         this.update((s) => { if (s.funding) s.funding.need = { wei, at: Date.now() }; });
         if (!this.state.funding) return;
       }
@@ -167,7 +173,7 @@ export class Engine {
         this.update((s) => { if (s.funding) s.funding.practice = false; s.notice = short(e); });
       }
       while (this.state.funding && (await patiently(() => balance('in'))) < need) await sleep(3000);
-      if (this.state.funding) this.#next(f.via === 'pool' ? 'pool' : 'deposit');
+      if (this.state.funding) this.#next(f.via === 'straight' ? 'deposit' : 'pool');
     } else if (f.step === 'pool') {
       const value = roundDown((await balance('in')) - gas * 4_000_000n); // round amounts are harder to match up
       if (value <= 0n) throw new Error('There is not enough BNB left to deposit.');
@@ -176,7 +182,32 @@ export class Engine {
       const w = await this.#pool(f.salt, false); // no signer from here on, so nothing touches the funding address again
       let note: PoolNote | undefined;
       while (this.state.funding && !([note] = await patiently(() => w.ready()))[0]) await sleep(5000);
+      if (this.state.funding && note) { this.#open = { salt: f.salt, w, note }; this.#next(f.via === 'pay' ? 'gift' : 'withdraw'); }
+    } else if (f.step === 'link') {
+      let w: PoolWallet;
+      if (!f.request) {
+        // A tenth more than today's price needs, because nobody knows when it will be paid. What is left over stays with this wallet.
+        const wei = roundDown((await patiently(() => this.bnbNeeded(amount, false))) * 110n / 100n + gas * 3_000_000n) + STEP;
+        w = await this.#pool(f.salt, true);
+        const { request, state } = await w.request(wei);
+        this.update((s) => { if (s.funding) Object.assign(s.funding, { request, secrets: state }); });
+      } else w = await this.#pool(f.salt, true);
+      let note: PoolNote | undefined;
+      while (this.state.funding && !([note] = await patiently(() => w.ready()))[0]) {
+        const until = this.state.funding.request?.expiresAt;
+        if (until && Date.now() > Number(until) + 3_600_000) throw new Error('Nobody paid this link in time. Cancel it and make a new one.');
+        await sleep(20_000);
+      }
       if (this.state.funding && note) { this.#open = { salt: f.salt, w, note }; this.#next('withdraw'); }
+    } else if (f.step === 'gift') {
+      const open = this.#open?.salt === f.salt ? this.#open : undefined, value = BigInt(f.request!.amount);
+      this.#open = undefined;
+      const w = open?.w ?? await this.#pool(f.salt, false), note = open?.note ?? (await w.ready()).find((x) => x.value > value);
+      if (!note && !f.tried) throw new Error('The pool deposit is not ready yet.');
+      // If it was tried and the money is gone from the pool, only the answer got lost.
+      if (note) { this.update((s) => { if (s.funding) s.funding.tried = true; }); await w.pay(note, f.request!); }
+      this.#next('done');
+      this.update((s) => { s.notice = `Paid ${usd(amount)} for somebody. It reaches them in a few minutes. BNB Chain doesn’t show whom you paid or how much.`; });
     } else if (f.step === 'withdraw') {
       if ((await balance('out')) > 0n) return this.#next('deposit');
       const open = this.#open?.salt === f.salt ? this.#open : undefined;
@@ -410,7 +441,7 @@ export class Engine {
   get unsaved() { return this.state.role === 'purse' && this.#missing(this.mark()); }
   get needsBackup() { return !this.credits.on && this.state.role === 'purse' && this.state.purses.some((p) => BigInt(p.start) >= 1_000_000n) && this.#missing(this.#marks(this.state)); }
   /** Money on its way. A backup made now can still bring it back. */
-  #coming({ funding: f, cards, exits }: State) { return [...(f ? [`funding:${f.salt}`] : []), ...cards.filter((c) => c.since).map((c) => `card:${c.id}`), ...exits.filter((x) => !x.doneTx && !x.cancelled).map((x) => `exit:${x.nullifier}`)]; }
+  #coming({ funding: f, cards, exits }: State) { return [...(f ? [`funding:${f.salt}${f.secrets ? ':asked' : ''}`] : []), ...cards.filter((c) => c.since).map((c) => `card:${c.id}`), ...exits.filter((x) => !x.doneTx && !x.cancelled).map((x) => `exit:${x.nullifier}`)]; }
   saved(how: 'file' | 'google', mark = this.mark(), base?: string) { if (how === 'file' && this.credits.on) return; this.update((s) => { s.saved = { how, mark }; if (s.safe && base) s.safe.base = base; }); }
   backup(withChats = true) { const { chats, asking: _, safe, writer, later, fresh, offered, ...wallet } = this.state; return JSON.stringify(withChats ? { ...wallet, chats } : wallet); }
   restore(text: string, how: 'file' | 'google', base?: string, key?: Key) {
@@ -432,7 +463,7 @@ export class Engine {
     const f = this.state.funding;
     if (this.state.free?.step === 'claim' && !this.state.free.error) return 'Your credit is still arriving. Log out when it is here.';
     if (this.state.asking) return 'An answer is still on its way. Log out when it has arrived.';
-    if (f && f.step !== 'send' && !(f.step === 'zec' && !Number(f.order?.received))) return 'Your deposit is still on its way. Log out when it has arrived.';
+    if (f && f.step !== 'send' && f.step !== 'link' && !(f.step === 'zec' && !Number(f.order?.received))) return 'Your deposit is still on its way. Log out when it has arrived.';
     return null;
   }
   /** Something here would be lost with this browser's copy. Someone with an Allowance still has the link. */
