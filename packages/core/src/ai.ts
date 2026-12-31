@@ -37,8 +37,8 @@ export function whatWasSent(body: string, nullifier: string, asked: string): Sen
   const all = JSON.parse(body), q = all.encrypted_request ?? all.messages?.at?.(-1)?.content, question = typeof q === 'string' ? q : body;
   return { nullifier, bytes: new TextEncoder().encode(body).length, question: question.slice(0, 160), readable: question === asked || (asked.length > 11 && body.includes(JSON.stringify(asked).slice(1, -1))) };
 }
-/** Asks for the answer and little else. Models that think at length first bill for every hidden word. */
-export const BRIEF = 'Answer directly and briefly, in under 200 words unless the question needs or asks for more.';
+/** Asks for the answer and little else: models that think at length first bill for every hidden word. Small models also make up sources, so they are told to name none. */
+export const BRIEF = 'Answer directly and briefly, in under 200 words unless the question needs or asks for more. Never name a court case, study or article that the user did not mention; say what to look up instead.';
 /** How each model is told to think less. They differ, and a setting the model does not know is ignored without a word. */
 const THRIFT: [RegExp, object][] = [[/^z-ai\/glm/, { reasoning_effort: 'low' }], [/^(deepseek-ai|Qwen)\//, { chat_template_kwargs: { thinking: false, enable_thinking: false } }]];
 export const thrift = (model: string): object => THRIFT.find(([m]) => m.test(model))?.[1] ?? {};
