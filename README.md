@@ -2,7 +2,7 @@
 
 **Private AI for teams. Hard budgets for you, no name for the AI provider.**
 
-**Try it: [outis-testnet.fly.dev](https://outis-testnet.fly.dev)**, on BSC testnet. Continue with Google, or start free with no account. The demo runs a labelled test model for now, so its answers are made up. Don't type anything secret.
+**Try it: [outis-testnet.fly.dev](https://outis-testnet.fly.dev)**, on BSC testnet. Continue with Google, or start free with no account. Answers come from real models in sealed hardware, and your question is encrypted to that hardware before it leaves your browser. This is a test deployment with a small daily budget for answers; when that is used up, it says so.
 
 ![The landing page: Ask as nobody, next to a box that shows what a chatbot keeps and what reaches Outis](docs/walkthrough/welcome.png)
 
