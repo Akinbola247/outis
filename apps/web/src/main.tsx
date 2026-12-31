@@ -1,4 +1,5 @@
-import '@fontsource-variable/commissioner/full.css';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/covered-by-your-grace/latin.css';
 import '@fontsource-variable/spline-sans-mono';
 import './styles.css';
 import { Buffer } from 'buffer';

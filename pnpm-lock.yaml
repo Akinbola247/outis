@@ -251,12 +251,15 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/commissioner':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource-variable/archivo':
+        specifier: 6.0.2
+        version: 6.0.2
       '@fontsource-variable/spline-sans-mono':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/covered-by-your-grace':
+        specifier: 6.0.0
+        version: 6.0.0
       '@nymproject/mix-fetch':
         specifier: 3.1.2
         version: 3.1.2
@@ -753,11 +756,14 @@ packages:
   '@ethersproject/wordlists@5.8.0':
     resolution: {integrity: sha512-2df9bbXicZws2Sb5S6ET493uJ0Z84Fjr3pC4tu/qlnZERibZCeUVuqdtt+7Tv9xxhUxHoIekIA7avrKUWHrezg==}
 
-  '@fontsource-variable/commissioner@5.3.1':
-    resolution: {integrity: sha512-zIgQCJQ76OrCrnjOPEnZbC6wf5uAsN1S7IOybqCBaRtCE1S5OwGEfS548QEgKEt8NNlHA9etyStzIoVCd7tfzw==}
+  '@fontsource-variable/archivo@6.0.2':
+    resolution: {integrity: sha512-9ymd9HLT2cNlayqv0/VfrdcAm943BlGDPW+q3HAcTBGJBHjN0GckrPo26cmkagYN80E7ltbel0FI0KQsQaoUpA==}
 
   '@fontsource-variable/spline-sans-mono@5.3.1':
     resolution: {integrity: sha512-MvYfJVplqIhi70lM5+B5YX7iMrZ72l0273LDaNrx2m04wtK8sVQDH5GiF/HrjCNNtHzM1pwI4N005p5tVGu2KQ==}
+
+  '@fontsource/covered-by-your-grace@6.0.0':
+    resolution: {integrity: sha512-9VEfs9pZ+tubMw5PkVlP6pcekDkZHxn+vkFGUAXmZVLYB4Usxno6gjijUNBErFmosQTVAXGUQ5Bt87RbAcKuVQ==}
 
   '@freedomofpress/crypto-browser@0.3.0':
     resolution: {integrity: sha512-Mkx0syUO1mBZE8Xrq35NpGgjrUooKWJ98Lq3b1V6Km8GE61DEgBc6H8ffzxji6SwSav0hYbQALK8+brXFBjYwQ==}
@@ -4061,9 +4067,11 @@ snapshots:
       '@ethersproject/properties': 5.8.0
       '@ethersproject/strings': 5.8.0
 
-  '@fontsource-variable/commissioner@5.3.1': {}
+  '@fontsource-variable/archivo@6.0.2': {}
 
   '@fontsource-variable/spline-sans-mono@5.3.1': {}
+
+  '@fontsource/covered-by-your-grace@6.0.0': {}
 
   '@freedomofpress/crypto-browser@0.3.0':
     dependencies:
