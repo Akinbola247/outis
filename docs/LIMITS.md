@@ -16,9 +16,11 @@
 
 **Credit is a promise, not a deposit.** Money from a card and free credit can be spent, but not withdrawn from the contract. If Outis disappears, it is gone. Crypto deposits do not have this problem.
 
-**A backup is as strong as its passphrase.** We store it encrypted. Someone who stole our database could try passphrases against it.
+**A backup made with a passphrase is as strong as the passphrase.** We store it encrypted. Someone who stole our database could try passphrases against it. A backup made with a passkey has a random key, so there is nothing to try.
 
-**Logging out deletes this browser's copy.** The app offers to save the balance first. A Google backup holds the balance but not the conversations; a backup file holds both. Without either, what was there is gone.
+**Automatic backups have a time and a size.** We can see that a Google account, stored as a hash, saved something, and roughly when. That could be compared with deposits made at the same time. So the wallet waits a random 15 to 60 seconds before it saves, rounds the size up, and saves only when there is a new balance or Allowance, never when you ask something.
+
+**Logging out deletes this browser's copy.** The app saves the balance first if backups are on, and offers to turn them on if not. A Google backup holds the balance but not the conversations; a backup file holds both. Without either, what was there is gone.
 
 **Splits stay inside a deposit, and exits name it.** Spending does not reveal which deposit paid. Withdrawing does: the contract has to know which deposit to pay from, so everyone sees how much of it was left.
 

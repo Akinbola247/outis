@@ -52,7 +52,7 @@ For most questions, do. Their models are stronger than the open ones Outis can r
 | ![An answer, and the record of what each party saw](docs/walkthrough/answer.png) **Ask.** Every answer says who saw what, and carries a bill that your browser has checked. | ![The Team page with an Allowance link](docs/walkthrough/team.png) **Share a budget.** The lead sees totals, never questions. |
 | ![Ways to add funds, with their usual times](docs/walkthrough/funds.png) **Add funds.** Private routes run in the background. | ![The log out window offers to save the balance first](docs/walkthrough/logout.png) **Log out safely.** The balance lives in your browser, so Outis offers to save it first. |
 
-There is no account behind the Google button. Google confirms that you are one person, for the free credit, and can hold on to a backup that only your passphrase opens. Outis never asks for your name or email address.
+There is no account behind the Google button. Google confirms that you are one person, for the free credit, and holds the place of a backup that only your passkey opens. You turn that on once, with one touch. After that your balance saves itself. Outis never asks for your name or email address.
 
 ## Who learns what
 

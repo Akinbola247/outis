@@ -66,7 +66,7 @@ An onchain deposit takes minutes, so there are two ways to start without one. Bo
 
 In both cases the gateway knows which note it signed first. It cannot recognise it later, because spending reveals only a nullifier.
 
-**Backup.** The wallet can store its secrets with the Google account, encrypted in the browser with a passphrase (PBKDF2, 600,000 rounds, AES-256-GCM). Signing in on another device gets the ciphertext back.
+**Backup.** The wallet can store its secrets with the Google account, encrypted in the browser with AES-256-GCM. The key comes from a passkey (the WebAuthn PRF extension), or from a passphrase on devices whose passkeys can't do that (PBKDF2, 600,000 rounds). It is worked out once and kept with the wallet, so later backups need no touch and no sign-in: signing in also registers the hash of a random secret, and whoever knows the secret may replace that account's backup. A new backup has to name the one it replaces. If another device has saved in the meantime, the wallet gets that backup instead, merges it and tries again. Signing in on another device gets the ciphertext back.
 
 ## Shielded ZEC
 
