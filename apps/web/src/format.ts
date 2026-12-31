@@ -19,3 +19,5 @@ export function micro(text: string): bigint | null {
   const v = m && (m[1] || m[2]) ? BigInt(m[1] || 0) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0')) : 0n;
   return v > 0n ? v : null;
 }
+/** Shows enough of an address to compare two, and not enough to give one away in a screenshot. */
+export const mask = (a: string) => (a.includes(':') ? `${a.split(':').slice(0, 2).join(':')}:…` : `${a.split('.').slice(0, 2).join('.')}.•.•`);

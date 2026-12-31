@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { chromium } from 'playwright-core';
-import { mask } from '../apps/web/src/check.ts';
+import { mask } from '../apps/web/src/format.ts';
 import { networks } from './lib/networks.ts';
 
 const dist = new URL('../apps/web/dist/', import.meta.url).pathname, port = 4179, home = `http://localhost:${port}`;
@@ -45,7 +45,7 @@ const direct = async (url: string, init?: object) => { const s = performance.now
 const ECHO = 'https://api.ipify.org', t1 = Date.now(), told = (r: { status: number; body: string }) => { if (r.status !== 200) throw new Error(`The address check failed: ${r.body}`); return r.body.trim(); };
 const [mine, echoed, asked, signed] = await Promise.all([fetch(ECHO).then((r) => r.text()), viaApp(ECHO).then(told), ...(publicGateway ? ['', '?named'].map(async (x) => JSON.parse(told(await viaApp(`${config.gatewayUrl}/v1/seen${x}`))).address.replace(/^::ffff:/, '') as string) : [])]) as [string, string, string?, string?];
 const second = Date.now() - t1, hidden = [echoed, asked, signed].every((x) => x !== mine.trim()), apart = !publicGateway || asked !== signed;
-const addresses = [['The echo service, asked directly', mine], ['The echo service, asked through the app', echoed], ['Our server, on the connection for questions', asked], ['Our server, on the connection for sign-in and money', signed]].filter((x): x is [string, string] => !!x[1]).map(([k, v]) => [k, mask(v.trim())]);
+const addresses = [['The echo service, asked directly', mine], ['The echo service, asked through the app', echoed], ['Our server, on the connection for questions', asked], ['Our server, on the connection for sign-in and money', signed]].filter((x): x is [string, string] => !!x[1]).map(([k, v], i) => [k, i ? mask(v.trim()) : `${v.split(/[.:]/)[0]}.•.•.•`]); // even less of the first, which is somebody's home
 console.log(addresses, { hidden, apart, second });
 
 const bypass = await page.evaluate(async () => {
@@ -108,7 +108,7 @@ The gateway makes its own direct calls to BNB Chain, NEAR AI, a Zcash server and
 
 ## The address a server sees
 
-An echo service (\`api.ipify.org\`) and our own server were asked which address they saw. The second half of each address is hidden, because the first row is a home address.
+An echo service (\`api.ipify.org\`) and our own server were asked which address they saw. Most of the first row is hidden because it is a home address, and half of the others.
 
 | Asked | Address seen |
 |---|---|

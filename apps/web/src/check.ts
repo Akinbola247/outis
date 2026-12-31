@@ -1,9 +1,8 @@
 // Tests anyone can run from the Privacy page. They try things and report what happened, good or bad.
+import { mask } from './format.ts';
 import { askDirectly, type Flow, type Status } from './net.ts';
 
 export interface Seen { direct: string; mixnet: string; /** The other connection, for signing in and paying. */ named: string; /** The mixnet hid nothing. */ same: boolean; /** Both connections came out in the same place. */ joined: boolean }
-/** Shows enough of an address to compare two, and not enough to give one away in a screenshot. */
-export const mask = (a: string) => (a.includes(':') ? `${a.split(':').slice(0, 2).join(':')}:…` : `${a.split('.').slice(0, 2).join('.')}.•.•`);
 const read = async (r: Response) => {
   const { address } = await r.json() as { address: string | null };
   if (!r.ok || !address) throw new Error('The server did not say which address it saw.');
