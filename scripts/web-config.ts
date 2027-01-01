@@ -5,12 +5,12 @@ import { DEFAULT_CIRCUIT_MANIFEST } from '@0xbow/privacy-pools-v2-sdk';
 import { POOL_CIRCUITS } from '@outis/pool';
 import { load, pickNetwork, type Deployment, type PoolDeployment } from './lib/networks.ts';
 interface Run { steps: { step: string; tx?: string }[] }
-const n = pickNetwork(), d = load<Deployment>(n.name), pool = load<PoolDeployment>(`${n.name}.pool`), gatewayUrl = (process.argv[3] ?? process.env.PUBLIC_URL ?? 'http://127.0.0.1:8787').replace(/\/$/, '');
+const n = pickNetwork(), d = load<Deployment>(n.name), pool = process.env.NO_POOL ? null : load<PoolDeployment>(`${n.name}.pool`), gatewayUrl = (process.argv[3] ?? process.env.PUBLIC_URL ?? 'http://127.0.0.1:8787').replace(/\/$/, '');
 if (!d) throw new Error(`Deploy to ${n.name} first.`);
 const out = new URL('../apps/web/public/', import.meta.url), root = new URL('../', import.meta.url);
 for (const x of ['circuits/', 'pool-circuits/']) mkdirSync(new URL(x, out), { recursive: true });
 for (const c of ['issue', 'spend', 'split', 'exit']) for (const e of ['wasm', 'zkey', 'vk.json']) copyFileSync(new URL(`circuits/keys/${c}.${e}`, root), new URL(`circuits/${c}.${e}`, out));
-for (const c of POOL_CIRCUITS) {
+if (pool) for (const c of POOL_CIRCUITS) {
   const m = DEFAULT_CIRCUIT_MANIFEST[c] as unknown as Record<string, string>, from = new URL(`vendor/pool-circuits/${c}/`, root);
   for (const [k, f] of [['wasm', `${c}_js/${c}.wasm`], ['provingKey', 'groth16_pkey.zkey'], ['verificationKey', 'groth16_vkey.json']] as const) copyFileSync(new URL(f, from), new URL(`pool-circuits/${m[k]}`, out));
 }

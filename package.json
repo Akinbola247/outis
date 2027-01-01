@@ -20,6 +20,7 @@
     "viem": "2.58.16"
   },
   "scripts": {
+    "try": "tsx scripts/try.ts",
     "launch": "tsx scripts/launch.ts",
     "start": "tsx scripts/start.ts",
     "typecheck": "tsc -p .",
