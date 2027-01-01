@@ -115,7 +115,21 @@ The last step needed the page to be opened again, because its mixnet connection 
 
 **What is not proven yet:** Google sign-in and card payments pass their tests against stand-ins, but have not been used by real customers. NoirWallet's adapter is built in, but has not been tried with the real wallet. Nothing runs on mainnet.
 
-## Run it
+## Try it
+
+**In the browser:** [outis-testnet.fly.dev](https://outis-testnet.fly.dev). Nothing to install, no account, and the first answers are free. This is the full product, with the mixnet, Privacy Pools and real models.
+
+**On your computer**, with no keys and no BNB. You need Node 22+, pnpm and [Foundry](https://getfoundry.sh), and about 1 GB of disk:
+
+```bash
+git clone https://github.com/Akinbola247/outis && cd outis
+pnpm install
+pnpm try          # http://localhost:8787
+```
+
+It copies BSC testnet to your computer, deploys fresh contracts there and opens the app. You can ask, pay, give an Allowance and walk away; to pay, paste the address the app shows into the terminal. Nothing is sent to a real chain. Three things are left out: the mixnet, which cannot reach your computer, Privacy Pools and ZEC. Answers come from a test model unless you set `NEARAI_API_KEY`.
+
+## Run your own
 
 You need Node 22+, pnpm, [Foundry](https://getfoundry.sh) and about 5 GB of disk.
 
@@ -132,16 +146,6 @@ The address has to be public and use HTTPS, because requests arrive from the mix
 - **Continue with Google and card payments:** set `GOOGLE_CLIENT_ID` and `STRIPE_SECRET_KEY`. [docs/SERVER.md](docs/SERVER.md#sign-in-and-cards) shows where they come from. `OPEN_CREDIT=1` gives free credit without a sign-in, on testnet only.
 - **Shielded ZEC:** `pnpm zec:build && pnpm zec:wallet test`, then restart. The gateway gets a viewing key only, so it can see payments but not spend them.
 - **Mainnet:** the same two commands with `bsc-mainnet`. See [docs/MAINNET.md](docs/MAINNET.md).
-
-### On your own machine only
-
-```bash
-anvil --fork-url https://bsc-testnet-rpc.publicnode.com --port 18645    # and send the operator some BNB with cast
-pnpm launch local && pnpm start local
-VITE_DIRECT=1 pnpm web                                                   # http://localhost:5173
-```
-
-`VITE_DIRECT=1` skips the mixnet, which cannot reach localhost. The app says so on screen.
 
 ## Check it
 
